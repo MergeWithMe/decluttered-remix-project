@@ -344,7 +344,12 @@ export class VmProxy {
     // we don't use the range params here
     address = toChecksumAddress(address)
 
-    blockNumber = blockNumber === 'latest' ? this.vmContext.latestBlockNumber : blockNumber
+    if (blockNumber === 'latest') {
+      const key = toBytes(zeroPadValue(padHexToEven(position), 32) as PrefixedHexString)
+      this.vm.stateManager.getStorage(createAddressFromString(address), key)
+        .then((value) => cb(null, value.length > 0 ? bytesToHex(value) : '0x0'), cb)
+      return
+    }
 
     const block = this.vmContext.blocks[blockNumber]
     const txHash = bytesToHex(block.transactions[block.transactions.length - 1].hash())

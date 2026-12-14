@@ -5,15 +5,10 @@ dist
 node_modules
 lint.xml
 reports/*
-babelify-src
-docs/_build
 .DS_Store
 .tern-port
 TODO
-soljson.js
 *~
-*_group*.*.ts
-*_group*.ts
 stats.json
 release
 .env
@@ -67,18 +62,9 @@ apps/remixdesktop/.webpack
 apps/remixdesktop/out
 apps/remixdesktop/release/
 apps/remixdesktop/build*/
-apps/remix-ide/src/assets/list.json
-apps/remix-ide/src/assets/esbuild.wasm
-apps/remixdesktop/build*
 apps/remixdesktop/reports
 apps/remixdesktop/logs/
-apps/remixdesktop/bin/
-apps/remixdesktop/circom-download
-apps/remixdesktop/log_input_signals.txt
-apps/remixdesktop/log_input_signals_new.txt
 logs
-apps/remix-ide-e2e/src/extensions/chrome/metamask
-apps/remix-ide-e2e/tmp/
 
 # Generated import resolution cache and fetched artifacts
 .deps/
@@ -86,8 +72,6 @@ apps/remix-ide-e2e/tmp/
 
 # IDE - Cursor
 .cursor/
-PR_MESSAGE.md
-apps/remix-ide-e2e/tmp/
 .playwright-mcp/
 
 # Playwright
@@ -96,14 +80,14 @@ apps/remix-ide-e2e/tmp/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
-docker-compose.staging.yml
-Dockerfile.staging
-.dockerignore
-libs/remix-ai-core/test/*
 .claude/*
 .playwright-cli/*
 
-SESSIONS.md
-SESSIONS-archive.md
 TODO.md
-tests/benchmarks/ai-cost/results/
+
+# Compilers and Solidity packages, filled by "yarn vendor:fetch" and checked against the manifest.json next to them
+/vendor/solc/*.js
+/vendor/contracts/*.tgz
+
+# Nodes in the LAN, see local-nodes.example.json
+/local-nodes.json

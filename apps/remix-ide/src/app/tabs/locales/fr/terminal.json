@@ -16,7 +16,6 @@
   "terminal.welcomeText10": "Tapez le nom de la bibliothèque pour voir les commandes disponibles",
   "terminal.text1": "Ce type de commande a été déprécié et ne fonctionne plus. Veuillez lancer remix.help() pour lister les commandes disponibles.",
   "terminal.hideTerminal": "Masquer le terminal",
-  "terminal.showTerminal": "Afficher le terminal",
   "terminal.clearConsole": "Effacer la console",
   "terminal.pendingTransactions": "Transactions en cours",
   "terminal.toasterMsg1": "aucun contenu à exécuter",

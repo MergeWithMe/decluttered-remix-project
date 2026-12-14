@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 
 const structure = {
   'contracts': {
@@ -132,15 +132,11 @@ const getFileExtension = (fileName: string) => {
 
 const styleJson = (child: any) => getFileExtension(child.name) === 'json' ? '#fb923c' : ''
 
-const styleSelected = (child: any) => child.selected ? 'bg-secondary' : ''
-
 /**
  * Renders a miniature file explorer to show a default workspace file structure.
  * @returns {JSX.Element}
  */
 export function MiniFileExplorer() {
-  const [selectedStyle, setSelectedStyle] = useState('')
-
   return (
     <ul className="border mx-auto p-3 w-100" style={{ borderTopLeftRadius: '10px', borderBottomLeftRadius: '10px', minHeight: '100%' }}>
       {Object.entries(structure).map(([key, value]) => (
@@ -152,9 +148,7 @@ export function MiniFileExplorer() {
           </div>
           {value.child?.map((child: any, index: number) => (
             <span key={child.name} className="list-unstyled d-flex flex-column ps-3">
-              <div className={`${selectedStyle}`} onClick={() => {
-                setSelectedStyle(child.selected ? '' : '')
-              }}>
+              <div>
                 <i className={`${child.type === 'folder' ? child.isOpen ? 'fas fa-folder-open' : 'fas fa-folder' : getFileExtension(child.name) === 'sol' ? 'fa-kit fa-solidity-mono' : getFileExtension(child.name) === 'json' ? 'small fas fa-brackets-curly' : getFileExtension(child.name) === 'txt' ? 'fas fa-file-alt' : getFileExtension(child.name) === 'ts' ? 'small fa-kit fa-ts-logo' : 'fas fa-file'}`}></i>
                 <span className="ms-1">{child.name}</span>
               </div>

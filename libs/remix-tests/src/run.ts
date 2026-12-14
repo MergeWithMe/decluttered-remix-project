@@ -1,7 +1,8 @@
 import { Command } from 'commander';
 import { ethers, BrowserProvider } from "ethers"
 import path from 'path'
-import axios, { AxiosResponse } from 'axios'
+import solcWrapper from 'solc/wrapper'
+import { isLocalUrl, LOCAL_ONLY_MESSAGE } from '@remix-project/remix-lib'
 import { runTestFiles } from './runTestFiles'
 import fs from './fileSystem'
 import { Provider, extendProvider } from '@remix-project/remix-simulator'
@@ -11,7 +12,7 @@ import colors from 'colors'
 const logger = new Log()
 const log = logger.logger
 
-const commander = new Command();
+const commander = new Command('remix-tests')
 // parse verbosity
 function mapVerbosity (v: string) {
   const levels = {
@@ -33,6 +34,13 @@ function mapOptimize (v: string) {
   return optimize[v]
 }
 
+function findVendoredCompilers (folder: string): string {
+  const compilers = path.join(folder, 'vendor/solc')
+  if (fs.existsSync(compilers)) return compilers
+  if (path.dirname(folder) === folder) throw new Error('vendor/solc not found')
+  return findVendoredCompilers(path.dirname(folder))
+}
+
 const version = require('../package.json').version // eslint-disable-line
 
 commander.version(version)
@@ -52,8 +60,8 @@ commander
   .option('-o, --optimize <bool>', 'enable/disable optimization', mapOptimize)
   .option('-r, --runs <number>', 'set runs (e.g: 150, 250 etc)')
   .option('-v, --verbose <level>', 'set verbosity level (0 to 5)', mapVerbosity)
-  .option('-f, --fork <string>', 'set hard fork (e.g: istanbul, berlin etc. See full list of hard forks here: https://github.com/ethereumjs/ethereumjs-monorepo/tree/master/packages/common/src/hardforks.ts)')
-  .option('-n, --nodeUrl <string>', 'set node url (e.g: https://mainnet.infura.io/v3/your-api-key)')
+  .option('-f, --fork <string>', 'set hard fork (e.g: istanbul, berlin etc.)')
+  .option('-n, --nodeUrl <string>', 'set node url of a local node to fork from (e.g: http://127.0.0.1:8545)')
   .option('-b, --blockNumber <string>', 'set block number (e.g: 123456)')
   .option('-k, --killProcess <bool>', 'kill process when tests fail')
   .argument('file_path', 'path to test file or directory')
@@ -86,17 +94,15 @@ commander
     const compilerConfig = {} as CompilerConfiguration
     if (options.compiler) {
       const compVersion = options.compiler
-      const baseURL = 'https://binaries.soliditylang.org/wasm/'
-      const response: AxiosResponse = await axios.get(baseURL + 'list.json')
-      const { releases, latestRelease } = response.data as { releases: string[], latestRelease: string }
-      const compString = releases ? releases[compVersion] : null
-      if (!compString) {
-        log.error(`No compiler found in releases with version ${compVersion}`)
+      const folder = findVendoredCompilers(__dirname)
+      const { builds } = JSON.parse(fs.readFileSync(path.join(folder, 'manifest.json'), 'utf8')) as { builds: { path: string, version: string }[] }
+      const build = builds.find(({ version }) => version === compVersion)
+      if (!build) {
+        log.error(`Compiler ${compVersion} is not bundled. Available: ${builds.map(({ version }) => version).join(', ')}`)
         process.exit(1)
-      } else {
-        compilerConfig.currentCompilerUrl = compString.replace('soljson-', '').replace('.js', '')
-        log.info(`Compiler version set to ${compVersion}. Latest version is ${latestRelease}`)
       }
+      compilerConfig.compiler = solcWrapper(require(path.join(folder, build.path))) // eslint-disable-line
+      log.info(`Compiler version set to ${compVersion}`)
     }
 
     if (options.evm) {
@@ -116,6 +122,11 @@ commander
       }
       compilerConfig.runs = options.runs
       log.info(`Runs set to ${compilerConfig.runs}`)
+    }
+
+    if (options.nodeUrl && !isLocalUrl(options.nodeUrl)) {
+      log.error(LOCAL_ONLY_MESSAGE)
+      process.exit(1)
     }
 
     if (options.fork && options.nodeUrl) {

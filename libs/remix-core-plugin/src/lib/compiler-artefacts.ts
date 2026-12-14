@@ -43,15 +43,7 @@ export class CompilerArtefacts extends Plugin {
 
     this.on('solidity', 'compilationFinished', saveCompilationResult)
 
-    this.on('vyper', 'compilationFinished', saveCompilationResult)
-
-    this.on('lexon', 'compilationFinished', saveCompilationResult)
-
-    this.on('yulp', 'compilationFinished', saveCompilationResult)
-
     this.on('solidityUnitTesting', 'compilationFinished', saveCompilationResult)
-
-    this.on('nahmii-compiler', 'compilationFinished', saveCompilationResult)
 
     this.on('hardhat', 'compilationFinished', saveCompilationResult)
 

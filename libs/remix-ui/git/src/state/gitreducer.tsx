@@ -40,8 +40,7 @@ export const gitReducer = (state: gitState = defaultGitState, action: Actions): 
   case 'SET_COMMITS':
     return {
       ...state,
-      commits: action.payload,
-      localCommitCount: action.payload.length
+      commits: action.payload
     }
 
   case 'SET_BRANCHES':
@@ -67,45 +66,17 @@ export const gitReducer = (state: gitState = defaultGitState, action: Actions): 
       ...state,
       canUseApp: action.payload
     }
-  case 'SET_REPO_NAME':
-    return {
-      ...state,
-      reponame: action.payload
-    }
+
   case 'SET_LOADING':
     return {
       ...state,
       loading: action.payload
     }
 
-  case 'SET_REPOS':
-    return {
-      ...state,
-      repositories: action.payload
-    }
-
-  case 'SET_REMOTE_BRANCHES':
-    return {
-      ...state,
-      remoteBranches: action.payload
-    }
-
   case 'SET_CAN_COMMIT':
     return {
       ...state,
       canCommit: action.payload
-    }
-
-  case 'SET_REMOTES':
-    return {
-      ...state,
-      remotes: action.payload
-    }
-
-  case 'SET_UPSTREAM':
-    return {
-      ...state,
-      upstream: action.payload
     }
 
   case 'SET_COMMIT_CHANGES':
@@ -119,26 +90,6 @@ export const gitReducer = (state: gitState = defaultGitState, action: Actions): 
       commitChanges: [...state.commitChanges]
     }
 
-  case 'RESET_REMOTE_BRANCH_COMMITS':
-    if (state.remoteBranchCommits[action.payload.branch.name]) {
-      delete state.remoteBranchCommits[action.payload.branch.name]
-    }
-    return {
-      ...state,
-      remoteBranchCommits: { ...state.remoteBranchCommits }
-    }
-
-  case 'SET_REMOTE_BRANCH_COMMITS':
-    if (state.remoteBranchCommits[action.payload.branch.name]) {
-      state.remoteBranchCommits[action.payload.branch.name].push(...action.payload.commits)
-    } else {
-      state.remoteBranchCommits[action.payload.branch.name] = action.payload.commits
-    }
-    return {
-      ...state,
-      remoteBranchCommits: { ...state.remoteBranchCommits }
-    }
-
   case 'SET_LOCAL_BRANCH_COMMITS':
 
     state.localBranchCommits[action.payload.branch.name] = action.payload.commits
@@ -147,49 +98,10 @@ export const gitReducer = (state: gitState = defaultGitState, action: Actions): 
       localBranchCommits: { ...state.localBranchCommits }
     }
 
-  case 'SET_BRANCH_DIFFERENCES':
-
-    state.branchDifferences[`${action.payload.remote.name}/${action.payload.branch.name}`] = action.payload.branchDifference
-
+  case 'SET_AUTHOR':
     return {
       ...state,
-      branchDifferences: { ...state.branchDifferences }
-    }
-
-  case 'RESET_BRANCH_DIFFERENCES':
-    return {
-      ...state,
-      branchDifferences: {}
-    }
-
-  case 'SET_GITHUB_USER':
-    return {
-      ...state,
-      gitHubUser: action.payload
-    }
-
-  case 'SET_GITHUB_ACCESS_TOKEN':
-    return {
-      ...state,
-      gitHubAccessToken: action.payload
-    }
-
-  case 'SET_SCOPES':
-    return {
-      ...state,
-      gitHubScopes: action.payload
-    }
-
-  case 'SET_USER_EMAILS':
-    return {
-      ...state,
-      userEmails: action.payload
-    }
-
-  case 'SET_DEFAULT_REMOTE':
-    return {
-      ...state,
-      defaultRemote: action.payload
+      author: action.payload
     }
 
   case 'SET_LOG':
@@ -210,22 +122,18 @@ export const gitReducer = (state: gitState = defaultGitState, action: Actions): 
       log: []
     }
 
-  case 'DESKTOP_SET_WORKING_DIR':
-    return {
-      ...state,
-      desktopWorkingDir: action.payload
-    }
-
   case 'SET_VERSION':
     return {
       ...state,
       version: action.payload
     }
+
   case 'SET_STORAGE':
     return {
       ...state,
       storage: action.payload
     }
+
   case 'SET_TIMESTAMP':
     return {
       ...state,
@@ -240,3 +148,4 @@ export const gitReducer = (state: gitState = defaultGitState, action: Actions): 
   }
 
 }
+

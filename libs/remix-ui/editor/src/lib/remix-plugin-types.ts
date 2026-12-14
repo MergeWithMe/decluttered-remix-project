@@ -222,18 +222,11 @@ declare interface CompiledContract {
 }
 
 declare interface CondensedCompilationInput {
-    language: 'Solidity' | 'Vyper' | 'lll' | 'assembly' | 'yul'
+    language: 'Solidity' | 'Yul'
     optimize: boolean
     /** e.g: 0.6.8+commit.0bbfe453 */
     version: string
     evmVersion?: 'cancun' | 'shanghai' | 'paris' | 'berlin' | 'istanbul' | 'petersburg' | 'constantinople' | 'byzantium' | 'spuriousDragon' | 'tangerineWhistle' | 'homestead'
-}
-
-declare interface ContentImport {
-    content: any
-    cleanUrl: string
-    type: 'github' | 'http' | 'https' | 'swarm' | 'ipfs'
-    url: string
 }
 
 declare interface customAction {
@@ -366,8 +359,10 @@ declare interface ICompiler extends Api {
 declare interface IContentImport {
     events: {} & StatusEvents
     methods: {
-        resolve(path: string): ContentImport
-        resolveAndSave (url:string, targetPath: string): string
+        /** Returns the content of a source, files of bundled packages are copied to .deps */
+        resolveAndSave(sourceName: string): string
+        /** Returns the workspace path of an import */
+        resolvePath(fromFile: string, importPath: string): string
     }
 }
 
@@ -386,19 +381,7 @@ declare interface IDgitSystem {
         checkout(cmd: any): void
         branches(): string[]
         currentbranch(): string
-        push(cmd: any): string
-        pull(cmd: any): void
-        setIpfsConfig(config:any): boolean
-        zip():void
-        setItem(name:string, content:string):void
-        getItem(name: string): string
-        import(cmd: any): void
-        export(cmd: any): void
-        remotes(): any[]
-        addremote(cmd: any): void
-        delremote(cmd: any): void
-        clone(cmd: any): void
-        localStorageUsed(): any
+        getCommitChanges(commitHash1: string, commitHash2: string): any[]
     };
 }
 
@@ -525,22 +508,20 @@ declare interface IRemixApi {
     solidity: ICompiler
     fileManager: IFileSystem
     filePanel: IFilePanel
-    dGitProvider: IDgitSystem
+    dgitApi: IDgitSystem
     solidityUnitTesting: IUnitTesting
     editor: IEditor
     network: INetwork
-    udapp: IUdapp
     contentImport: IContentImport
     settings: ISettings
     theme: ITheme
-    vscodeExtAPI: IVScodeExtAPI
     terminal: ITerminal
 }
 
 declare interface ISettings {
     events: {} & StatusEvents
     methods: {
-        getGithubAccessToken(): string
+        get(key: string): any
     }
 }
 
@@ -561,32 +542,11 @@ declare interface ITheme {
     }
 }
 
-declare interface IUdapp {
-    events: {
-        newTransaction: (transaction: RemixTxEvent) => void
-    } & StatusEvents
-    methods: {
-        sendTransaction(tx: RemixTx): RemixTxReceipt
-        getAccounts(): string[]
-        createVMAccount(vmAccount: VMAccount): string
-        getSettings(): UdappSettings
-        setEnvironmentMode(env: 'vm' | 'injected' | 'web3'): void
-    }
-}
-
 declare interface IUnitTesting {
     events: {} & StatusEvents
     methods: {
         testFromPath(path: string): UnitTestResult
         testFromSource(sourceCode: string): UnitTestResult
-    }
-}
-
-declare interface IVScodeExtAPI {
-    events: {
-    } & StatusEvents
-    methods: {
-        executeCommand(extension: string, command: string, payload?: any[]): any
     }
 }
 
@@ -759,60 +719,6 @@ declare type ProfileMap<T extends ApiMap> = Partial<{
 
 declare type RemixApi = Readonly<IRemixApi>
 
-declare interface RemixTx {
-    data: string
-    from: string
-    to?: string
-    timestamp?: string
-    gasLimit: string
-    value: string
-    useCall: boolean
-}
-
-declare type RemixTxEvent = {
-    contractAddress: string
-    data: string
-    envMode: 'vm'
-    executionCost: string
-    from: string
-    gas: string
-    hash: string
-    input: string
-    logs: any[]
-    returnValue: Uint8Array
-    status: '0x01' | '0x00'
-    transactionCost: string
-    transactionHash: string
-    value: string
-} | {
-    blockHash: string
-    blockNumber: number
-    envMod: 'injected' | 'web3'
-    from: string
-    gas: number
-    gasPrice: { c: number[], e: number, s: number }
-    hash: string
-    input: string
-    none: number
-    r: string
-    s: string
-    v: string
-    status: '0x01' | '0x00'
-    to: string
-    transactionCost: string
-    transactionIndex: number
-    value: { c: number[], e: number, s: number }
-}
-
-declare interface RemixTxReceipt {
-    transactionHash: string
-    status: 0 | 1
-    gasUsed: string
-    error: string
-    return: string
-    createdAddress?: string
-}
-
 declare interface SourceInputContent {
     /** Hash of the source file. */
     keccak256?: string
@@ -892,12 +798,6 @@ declare interface Theme {
     space: number
 }
 
-declare interface UdappSettings {
-    selectedAccount:string
-    selectedEnvMode: 'vm' | 'injected' | 'web3'
-    networkEnvironment: string
-}
-
 declare interface UnitTestError {
     context: string
     value: string
@@ -924,11 +824,6 @@ declare type UserMethodList = {
     [functionIdentifier: string]: UserMethodDoc
 } & {
     'constructor'?: string
-}
-
-declare interface VMAccount {
-    privateKey: string
-    balance: string
 }
 
 export { }

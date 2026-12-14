@@ -10,6 +10,7 @@ import {findExecutable} from '../utils/findExecutable'
 import {exec, spawnSync} from 'child_process'
 import {stripAnsi} from '../lib'
 import {DataBatcher} from '../lib/databatcher'
+import {systemEnv} from '../lib/systemEnv'
 
 export const detectDefaultShell = () => {
   const {env} = process
@@ -82,6 +83,13 @@ export class XtermPlugin extends ElectronBasePlugin {
     }
   }
 
+  async closeClient(webContentsId: number): Promise<boolean> {
+    const client = this.clients.find((c) => c.webContentsId === webContentsId)
+    await super.closeClient(webContentsId)
+    if (client) await client.closeAll()
+    return true
+  }
+
   async closeTerminals(): Promise<void> {
     for (const client of this.clients) {
       await client.closeAll()
@@ -115,6 +123,7 @@ class XtermPluginClient extends ElectronBasePluginClient {
     if (!(process.platform === 'win32')) {
       const {stdout} = spawnSync(defaultShell, getShellEnvArgs, {
         encoding: 'utf8',
+        env: systemEnv(),
       })
       this.parsedEnv = parseEnv(stdout)
     }
@@ -144,7 +153,7 @@ class XtermPluginClient extends ElectronBasePluginClient {
     const start_time = Date.now()
     console.log('createTerminal', path, shell || defaultShell)
 
-    const env = this.parsedEnv || process.env
+    const env = this.parsedEnv || systemEnv()
 
     const ptyProcess = pty.spawn(shell || defaultShell, [], {
       name: 'xterm-color',

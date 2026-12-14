@@ -1,8 +1,7 @@
-import React, { SyntheticEvent, useContext, useEffect, useRef, useState } from 'react'
-import { DragStructure, FileType, FlatTreeDropProps } from '../types'
+import React, { SyntheticEvent, useState } from 'react'
+import { DragStructure, FlatTreeDropProps } from '../types'
 import { getEventTarget } from '../utils/getEventTarget'
 import { extractParentFromKey } from '@remix-ui/helper'
-import { FileSystemContext } from '../contexts'
 
 export const FlatTreeDrop = (props: FlatTreeDropProps) => {
 

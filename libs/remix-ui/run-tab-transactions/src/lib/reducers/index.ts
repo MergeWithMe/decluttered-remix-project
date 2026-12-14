@@ -3,7 +3,6 @@ import * as remixLib from '@remix-project/remix-lib'
 import { bytesToHex } from '@ethereumjs/util'
 import { hash } from '@remix-project/remix-lib'
 import { addressToString } from '@remix-ui/helper'
-import { FuncABI } from '@remix-project/core-plugin'
 
 const txHelper = remixLib.execution.txHelper
 

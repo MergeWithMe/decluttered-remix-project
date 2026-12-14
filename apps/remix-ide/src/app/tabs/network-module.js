@@ -1,10 +1,11 @@
 import { Plugin } from '@remixproject/engine'
 import * as packageJson from '../../../../../package.json'
 import { ethers } from 'ethers'
+import { assertLocalUrl } from '@remix-project/remix-lib'
 
 export const profile = {
   name: 'network',
-  description: 'Manage the network (mainnet, sepolia,...) and the provider (web3, vm, injected)',
+  description: 'Manage the network and the provider (web3, vm)',
   methods: ['getNetworkProvider', 'getEndpoint', 'detectNetwork', 'addNetwork', 'removeNetwork'],
   version: packageJson.version,
   kind: 'network'
@@ -30,7 +31,7 @@ export class NetworkModule extends Plugin {
     this.emit('providerChanged', this.blockchain.getProvider)
   }
 
-  /** Return the current network provider (web3, vm, injected) */
+  /** Return the current network provider (web3, vm) */
   getNetworkProvider () {
     return this.blockchain.getProvider()
   }
@@ -44,14 +45,14 @@ export class NetworkModule extends Plugin {
   getEndpoint () {
     const provider = this.blockchain.getProvider()
     if (provider !== 'web3') {
-      throw new Error('no endpoint: current provider is either injected or vm')
+      throw new Error('no endpoint: current provider is a vm')
     }
     return this.blockchain.web3().currentProvider.host
   }
 
-  /** Add a custom network to the list of available networks */
+  /** Add a local node to the list of available networks */
   addNetwork (network) { // { name, url }
-    const provider = network.url === 'ipc' ? new ethers.IpcProvider() : new ethers.JsonRpcProvider(network.url)
+    const provider = new ethers.JsonRpcProvider(assertLocalUrl(network.url))
     this.blockchain.addProvider({ name: network.name, provider })
   }
 

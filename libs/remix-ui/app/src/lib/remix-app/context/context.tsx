@@ -2,19 +2,13 @@ import React from 'react'
 import { AlertModal, AppModal, AppState, ActionNotification } from '../interface'
 import { ModalInitialState } from '../state/modals'
 import { AppAction } from '../actions/app'
-import { AppConfig } from '@remix-api'
 
 export type appProviderContextType = {
   settings: any,
-  showMatomo: boolean,
-  showEnter: boolean,
   appManager: any
   modal: any
   appState: AppState
   appStateDispatch: React.Dispatch<AppAction>
-  isAiWorkspaceBeingGenerated: boolean
-  setIsAiWorkspaceBeingGenerated: (isAiWorkspaceBeingGenerated: boolean) => void
-  appConfig?: AppConfig
 }
 
 export enum appPlatformTypes {
@@ -23,7 +17,6 @@ export enum appPlatformTypes {
 }
 
 export const AppContext = React.createContext<appProviderContextType>(null)
-export const onLineContext = React.createContext<boolean>(null)
 export const platformContext = React.createContext<appPlatformTypes>(null)
 
 export interface dispatchModalInterface {

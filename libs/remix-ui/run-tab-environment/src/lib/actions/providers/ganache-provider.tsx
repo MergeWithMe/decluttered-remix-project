@@ -20,25 +20,9 @@ export class GanacheProvider extends AbstractProvider {
   body(): JSX.Element {
     return (
       <div>
-        {' '}
         <FormattedMessage id="udapp.ganacheProviderText1" />
-        <div className="p-1 ps-3">
-          <b>yarn global add ganache</b>
-        </div>
-        <div className="p-1 ps-3">
+        <div className="p-1 ps-3 pb-4">
           <b>ganache</b>
-        </div>
-        <div className="pt-2 pb-4">
-          <FormattedMessage
-            id="udapp.ganacheProviderText2"
-            values={{
-              a: (chunks) => (
-                <a href="https://github.com/trufflesuite/ganache" target="_blank">
-                  {chunks}
-                </a>
-              )
-            }}
-          />
         </div>
         <div>Ganache JSON-RPC Endpoint:</div>
       </div>

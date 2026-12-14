@@ -1,24 +1,14 @@
 /* eslint-disable @nrwl/nx/enforce-module-boundaries */
-import React, { useContext, useEffect, useReducer, useState } from 'react'
-import { initialState, templateExplorerReducer } from '../../reducers/template-explorer-reducer'
+import React, { useContext, useEffect, useState } from 'react'
 import { ContractWizardAction, TemplateExplorerWizardAction } from '../../types/template-explorer-types'
 import { TemplateExplorerContext } from '../../context/template-explorer-context'
 import { RemixMdRenderer } from 'libs/remix-ui/helper/src/lib/components/remix-md-renderer'
-import heightConfig from '../config/height-config.json'
-import { MatomoCategories, MatomoEvent, TemplateExplorerModalEvent, trackMatomoEvent } from '@remix-api'
-import TrackingContext from '@remix-ide/tracking'
-import { Position } from 'monaco-editor'
 
 export function GenericWorkspaceTemplate() {
 
   const { state, theme, dispatch, facade, generateUniqueWorkspaceName } = useContext(TemplateExplorerContext)
   const [readMe, setReadMe] = useState(null)
   const [uniqueWorkspaceName, setUniqueWorkspaceName] = useState(facade.getUniqueWorkspaceName())
-  const { trackMatomoEvent: baseTrackEvent } = useContext(TrackingContext)
-  const trackMatomoEvent = <T extends MatomoEvent = TemplateExplorerModalEvent>(event: T) => {
-    baseTrackEvent?.<T>(event)
-  }
-
   useEffect(() => {
     const run = async () => {
       const readMe = await facade.getTemplateReadMeFile(state.workspaceTemplateChosen.value)
@@ -35,41 +25,6 @@ export function GenericWorkspaceTemplate() {
     }
     run()
   }, [state.workspaceTemplateChosen.value, state.wizardStep])
-
-  const calculateHeight = () => {
-    const displayName = state.workspaceTemplateChosen.displayName?.toLowerCase() || ''
-    const templateGroup = state.workspaceTemplateGroupChosen?.toLowerCase() || ''
-    const workspaceName = state.workspaceName?.trim().toLowerCase() || ''
-    const templateType = state.workspaceTemplateChosen.templateType?.type || ''
-
-    for (const rule of heightConfig.rules) {
-      if (rule.type === 'default') {
-        continue
-      }
-
-      if (rule.type === 'exactMatch' && rule.field === 'displayName' && displayName === rule.value) {
-        return rule.percentage
-      }
-      if (rule.type === 'exactMatch' && rule.field === 'workspaceName' && workspaceName === rule.value) {
-        return rule.percentage
-      }
-
-      if (rule.type === 'includes' && rule.field === 'displayName' && displayName.includes(rule.value)) {
-        return rule.percentage
-      }
-      if (rule.type === 'includes' && rule.field === 'templateGroup' && templateGroup.includes(rule.value)) {
-        return rule.percentage
-      }
-
-      if (rule.type === 'templateType' && templateType === rule.value) {
-        return rule.percentage
-      }
-    }
-
-    //default
-    const defaultRule = heightConfig.rules.find(rule => rule.type === 'default')
-    return defaultRule?.percentage || '50%'
-  }
 
   return (
     <section data-id={`generic-template-section-${state.workspaceTemplateChosen.value}`} className="tem-form-body">
@@ -112,7 +67,6 @@ export function GenericWorkspaceTemplate() {
             contractContent: state.contractCode,
             contractName: state.tokenName
           })
-          trackMatomoEvent({ category: MatomoCategories.TEMPLATE_EXPLORER_MODAL, action: 'createWorkspaceWithGenericTemplate', name: state.workspaceTemplateChosen.value, isClick: true })
           facade.closeWizard()
         }}>
           {state.creating ? <><i className="fas fa-spinner fa-spin me-2"></i>Creating...</> : <><i className="far fa-plus me-1"></i>Create workspace</>}

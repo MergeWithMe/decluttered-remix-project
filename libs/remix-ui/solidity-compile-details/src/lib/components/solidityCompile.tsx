@@ -1,18 +1,13 @@
 import { CopyToClipboard } from '@remix-ui/clipboard'
 import { CustomTooltip } from '@remix-ui/helper'
 import { ContractPropertyName } from '@remix-ui/solidity-compiler'
-import React, { useContext } from 'react'
+import React from 'react'
 import { TreeView, TreeViewItem } from '@remix-ui/tree-view'
 import { useIntl } from 'react-intl'
-import { TrackingContext } from '@remix-ide/tracking'
-import { CompilerEvent } from '@remix-api'
 
 export default function SolidityCompile({ contractProperties, selectedContract, help, insertValue, saveAs, plugin }: any) {
   const intl = useIntl()
-  const { trackMatomoEvent: baseTrackEvent } = useContext(TrackingContext)
-  const trackMatomoEvent = <T extends CompilerEvent = CompilerEvent>(event: T) => baseTrackEvent?.<T>(event)
   const downloadFn = () => {
-    trackMatomoEvent({ category: 'compiler', action: 'compilerDetails', name: 'download', isClick: true })
     saveAs(new Blob([JSON.stringify(contractProperties, null, '\t')]), `${selectedContract}_compData.json`)
   }
   return (

@@ -13,7 +13,7 @@ export class RemixHighLightProvider implements monaco.languages.DocumentHighligh
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async provideDocumentHighlights(model: monaco.editor.ITextModel, position: monaco.Position, token: monaco.CancellationToken): Promise<monaco.languages.DocumentHighlight[]> {
-    // Only the code editor's own files: other editors (the RemixAI changes panel) use in-memory models
+    // Only the code editor's own files: other editors (the contract wizard) use in-memory models
     if (model.uri.scheme === 'inmemory') return []
     const cursorPosition = this.props.editorAPI.getCursorPosition()
     const nodes = await this.props.plugin.call('codeParser', 'referrencesAtPosition', cursorPosition)

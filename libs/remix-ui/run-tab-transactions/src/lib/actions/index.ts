@@ -3,9 +3,7 @@ import React from 'react'
 import { TransactionsPlugin } from 'apps/remix-ide/src/app/udapp/udappTransactions'
 import { Actions, Transaction, RecorderData } from '../types'
 import * as remixLib from '@remix-project/remix-lib'
-import { extractRecorderTimestamp, shortenAddress } from '@remix-ui/helper'
-import { trackMatomoEvent } from '@remix-api'
-
+import { extractRecorderTimestamp } from '@remix-ui/helper'
 const format = remixLib.execution.txFormat
 const txHelper = remixLib.execution.txHelper
 
@@ -28,13 +26,6 @@ export async function debugTransaction (plugin: TransactionsPlugin, transaction:
     if (!isDebuggerActive) await plugin.call('manager', 'activatePlugin', 'debugger')
     plugin.call('menuicons', 'select', 'debugger')
     plugin.call('debugger', 'debug', transaction.record?.txHash)
-
-    trackMatomoEvent(plugin, {
-      category: 'udapp',
-      action: 'transactionDebug',
-      name: shortenAddress(transaction.record?.txHash),
-      isClick: false
-    })
   } catch (error) {
     console.error('Error debugging transaction:', error)
     await plugin.call('notification', 'toast', `Error: ${error.message}`)
@@ -122,13 +113,6 @@ export async function replayTransaction (transaction: Transaction, recorderData:
       const result = await plugin.call('blockchain', 'runTx', txData)
 
       if (tx.record.type === 'constructor') await plugin.call('udappDeployedContracts', 'addInstance', result.address, txData.data.contractABI, tx.record.contractName, txData.data)
-
-      trackMatomoEvent(plugin, {
-        category: 'udapp',
-        action: 'transactionReplay',
-        name: tx.record.type === 'constructor' ? 'deployment' : tx.record.name || 'transaction',
-        isClick: false
-      })
     } catch (err) {
       console.error(err)
       throw new Error(err + '. Execution failed at ' + record.targetAddress)
@@ -148,13 +132,6 @@ export async function openTransactionInTerminal (plugin: TransactionsPlugin, tra
       const element = document.querySelector(`[data-id="${dataId}"]`) as HTMLElement
       if (element) {
         element.scrollIntoView({ behavior: 'smooth', block: 'center' })
-
-        trackMatomoEvent(plugin, {
-          category: 'udapp',
-          action: 'transactionOpenTerminal',
-          name: shortenAddress(txHash),
-          isClick: false
-        })
       }
     }
   } catch (error) {
@@ -163,77 +140,10 @@ export async function openTransactionInTerminal (plugin: TransactionsPlugin, tra
   }
 }
 
-export async function openTransactionInExplorer (plugin: TransactionsPlugin, transaction: Transaction) {
-  try {
-    const txHash = transaction.record?.txHash
-    if (!txHash) {
-      await plugin.call('notification', 'toast', 'Transaction hash not available')
-      return
-    }
-
-    const network = await plugin.call('network', 'detectNetwork')
-
-    if (!network || (!network.chainId && !network.id)) {
-      await plugin.call('notification', 'toast', 'Unable to detect network')
-      return
-    }
-
-    let explorerUrl = ''
-    const chainId = String(network.chainId || network.id)
-
-    // Determine explorer URL based on network
-    switch (chainId) {
-    case '1':
-      explorerUrl = `https://etherscan.io/tx/${txHash}`
-      break
-    case '11155111':
-      explorerUrl = `https://sepolia.etherscan.io/tx/${txHash}`
-      break
-    case '5':
-      explorerUrl = `https://goerli.etherscan.io/tx/${txHash}`
-      break
-    case '10':
-      explorerUrl = `https://optimistic.etherscan.io/tx/${txHash}`
-      break
-    case '137':
-      explorerUrl = `https://polygonscan.com/tx/${txHash}`
-      break
-    case '42161':
-      explorerUrl = `https://arbiscan.io/tx/${txHash}`
-      break
-    case '8453':
-      explorerUrl = `https://basescan.org/tx/${txHash}`
-      break
-    default:
-      await plugin.call('notification', 'toast', `Block explorer not available for network ${network.name || chainId}`)
-      return
-    }
-
-    window.open(explorerUrl, '_blank')
-
-    trackMatomoEvent(plugin, {
-      category: 'udapp',
-      action: 'transactionOpenExplorer',
-      name: network.name?.toLowerCase() || chainId,
-      isClick: false
-    })
-  } catch (error) {
-    console.error('Error opening in explorer:', error)
-    await plugin.call('notification', 'toast', `Error: ${error.message}`)
-  }
-}
-
 export async function clearTransaction (plugin: TransactionsPlugin, transaction: Transaction, dispatch: React.Dispatch<Actions>) {
   try {
     dispatch({ type: 'REMOVE_TRANSACTION', payload: transaction.timestamp.toString() })
     await plugin.call('notification', 'toast', 'Transaction removed')
-
-    trackMatomoEvent(plugin, {
-      category: 'udapp',
-      action: 'transactionClear',
-      name: shortenAddress(transaction.record?.txHash),
-      isClick: false
-    })
   } catch (error) {
     console.error('Error clearing transaction:', error)
     await plugin.call('notification', 'toast', `Error: ${error.message}`)

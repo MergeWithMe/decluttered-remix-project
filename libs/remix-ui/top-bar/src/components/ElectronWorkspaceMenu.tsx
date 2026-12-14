@@ -1,5 +1,5 @@
 /* eslint-disable @nrwl/nx/enforce-module-boundaries */
-import React, { useContext, useState, useEffect } from 'react'
+import React, { useContext, useState } from 'react'
 import { Button, Dropdown } from 'react-bootstrap'
 import { TopbarContext } from '../context/topbarContext'
 import { appPlatformTypes, platformContext } from '@remix-ui/app'
@@ -7,19 +7,13 @@ import { CustomTooltip } from '@remix-ui/helper'
 import path from 'path'
 
 interface ElectronWorkspaceMenuProps {
-  showMain: boolean
-  setShowMain: (show: boolean) => void
   openFolder: () => Promise<void>
   createWorkspace: () => void
-  cloneGitRepository?: () => void
 }
 
 export const ElectronWorkspaceMenu: React.FC<ElectronWorkspaceMenuProps> = ({
-  showMain,
-  setShowMain,
   openFolder,
-  createWorkspace,
-  cloneGitRepository
+  createWorkspace
 }) => {
   const [showAllRecent, setShowAllRecent] = useState(false)
   const global = useContext(TopbarContext)
@@ -27,13 +21,6 @@ export const ElectronWorkspaceMenu: React.FC<ElectronWorkspaceMenuProps> = ({
 
   // Get recent folders methods from context
   const { recentFolders, openRecentFolder, openRecentFolderInNewWindow, removeRecentFolder, revealRecentFolderInExplorer } = global || {}
-
-  // Reset show all state when dropdown closes
-  useEffect(() => {
-    if (!showMain) {
-      setShowAllRecent(false)
-    }
-  }, [showMain])
 
   // Only render on desktop platform
   if (platform !== appPlatformTypes.desktop) {
@@ -45,7 +32,6 @@ export const ElectronWorkspaceMenu: React.FC<ElectronWorkspaceMenuProps> = ({
       style={{ minWidth: '100%' }}
       className="px-2"
       data-id="topbar-custom-dropdown-items"
-      show={showMain}
     >
       {/* Recent Folders Section */}
       {recentFolders && recentFolders.length > 0 && (
@@ -81,7 +67,6 @@ export const ElectronWorkspaceMenu: React.FC<ElectronWorkspaceMenuProps> = ({
                         className="flex-grow-1 d-flex align-items-center py-1 px-2 text-start text-truncate"
                         onClick={(e) => {
                           openRecentFolder(folder)
-                          setShowMain(false)
                         }}
                         style={{
                           backgroundColor: 'transparent',
@@ -107,7 +92,6 @@ export const ElectronWorkspaceMenu: React.FC<ElectronWorkspaceMenuProps> = ({
                         onClick={(e) => {
                           e.stopPropagation()
                           openRecentFolderInNewWindow(folder)
-                          setShowMain(false)
                         }}
                         style={{ }}
                         onMouseEnter={(e) => {
@@ -208,7 +192,6 @@ export const ElectronWorkspaceMenu: React.FC<ElectronWorkspaceMenuProps> = ({
           data-id="workspaceOpenFolder"
           onClick={(e) => {
             openFolder()
-            setShowMain(false)
           }}
           style={{
             backgroundColor: 'transparent',
@@ -224,7 +207,6 @@ export const ElectronWorkspaceMenu: React.FC<ElectronWorkspaceMenuProps> = ({
           data-id="workspacecreate"
           onClick={(e) => {
             createWorkspace()
-            setShowMain(false)
           }}
           style={{
             backgroundColor: 'transparent',
@@ -236,24 +218,6 @@ export const ElectronWorkspaceMenu: React.FC<ElectronWorkspaceMenuProps> = ({
             Create New Project
           </button>
         </Dropdown.Item>
-        {cloneGitRepository && (
-          <Dropdown.Item
-            data-id="workspaceCloneRepository"
-            onClick={(e) => {
-              cloneGitRepository()
-              setShowMain(false)
-            }}
-            style={{
-              backgroundColor: 'transparent',
-              color: 'inherit',
-            }}
-          >
-            <button className="w-100 btn btn-outline-primary font-weight-light text-decoration-none mb-2 rounded-lg">
-              <i className="fab fa-github me-2"></i>
-              Clone Repository
-            </button>
-          </Dropdown.Item>
-        )}
       </div>
     </Dropdown.Menu>
   )

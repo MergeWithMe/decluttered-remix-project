@@ -53,55 +53,6 @@
     padding-right: 0.5rem;
   }
 
-  /* Smart account hierarchical display */
-  .smart-account-item {
-    position: relative;
-  }
-
-  .indented-account {
-    position: relative;
-  }
-
-  .smart-account-badge {
-    padding: 0.1rem 0.35rem;
-    border-radius: 0.25rem;
-    font-size: 0.65rem;
-    font-weight: 600;
-    border: none;
-    color: var(--bs-info);
-    background: var(--bs-light);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    white-space: nowrap;
-  }
-
-  .smart-account-badge-selected {
-    margin-top: 0.25rem;
-  }
-
-  .smart-account-badge-dropdown {
-    margin-top: 0.25rem;
-  }
-
-  .tree-connector-vertical {
-    position: absolute;
-    left: -1rem;
-    top: 0;
-    bottom: 50%;
-    width: 1px;
-    background-color: var(--bs-border-color, #888);
-  }
-
-  .tree-connector-horizontal {
-    position: absolute;
-    left: -1rem;
-    top: 50%;
-    width: 10px;
-    height: 1px;
-    background-color: var(--bs-border-color, #888);
-  }
-
   .account-info-container {
     gap: 0.25rem;
   }
@@ -112,95 +63,8 @@
     gap: 0.25rem;
   }
 
-  .indented-account-wrapper {
-    position: relative;
-    width: 100%;
-    gap: 0.25rem;
-  }
-
-  .owner-label-badge {
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.25rem;
-    font-size: 0.65rem;
-    font-weight: 600;
-    color: var(--bs-info);
-    background: var(--custom-onsurface-layer-2);
-    white-space: nowrap;
-  }
-
-  .account-address-label {
-    color: var(--bs-tertiary-color);
-    position: relative;
-  }
-
-  .edit-account-input {
-    width: 150px;
-  }
-
-  .copy-icon {
-    cursor: pointer;
-  }
-
-  .cursor-pointer {
-    cursor: pointer;
-  }
-
-  .env-card {
-    background-color: var(--bs-body-bg);
-  }
-
-  .env-card-heading {
-    color: var(--theme-text-color);
-  }
-
-  .btn-small-text {
-    font-size: 0.7rem;
-  }
-
-  .env-subcategory-wrapper,
-  .env-subcategory-wrapper > .dropdown {
-    display: flex;
-    flex-shrink: 0;
-  }
-
-  /* the sub-category list is as wide as its names, not as the toggle */
-  .env-subcategory-wrapper .rx-select-menu {
-    width: max-content;
-    min-width: var(--rx-select-ref-width, 100%);
-  }
-
-  .dropdown-menu-env {
-    background-color: var(--custom-onsurface-layer-1);
-    z-index: 1000;
-    padding: 0;
-  }
-
-  .account-toggle {
-    background-color: var(--custom-onsurface-layer-2);
-  }
-
-  .account-toggle:hover {
-    background-color: var(--custom-onsurface-layer-3) !important;
-  }
-
-  .account-balance-color {
-    color: var(--bs-tertiary-color);
-  }
-
-  .delegation-alert {
-    font-size: 0.85rem;
-  }
-
-  .delegation-address {
-    max-width: 150px;
-  }
-
   .deployed-contracts-section {
     color: var(--bs-tertiary-color);
-  }
-
-  .indented-dropdown-item {
-    padding-left: 1.75rem !important;
   }
 
   .normal-dropdown-item {
@@ -304,11 +168,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 16px;
-    height: 16px;
+    min-width: 1rem;
+    height: 1rem;
     padding: 0 4px;
     margin-left: 5px;
-    font-size: 10px;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1;
     border-radius: 8px;
@@ -327,4 +191,75 @@
 
   [data-theme="dark"] #udappScrollableContent {
     background-color: rgba(255, 255, 255, 0.02);
+  }
+
+  .account-address-label {
+    color: var(--bs-tertiary-color);
+    position: relative;
+  }
+
+  .edit-account-input {
+    width: 150px;
+  }
+
+  .copy-icon {
+    cursor: pointer;
+  }
+
+  .cursor-pointer {
+    cursor: pointer;
+  }
+
+  .env-card {
+    background-color: var(--bs-body-bg);
+  }
+
+  .env-card-heading {
+    color: var(--theme-text-color);
+  }
+
+  .btn-small-text {
+    font-size: 0.75rem;
+  }
+
+  .env-subcategory-wrapper,
+  .env-subcategory-wrapper > .dropdown {
+    display: flex;
+    flex-shrink: 0;
+  }
+
+  /* the sub-category list is as wide as its names, not as the toggle */
+  .env-subcategory-wrapper .rx-select-menu {
+    width: max-content;
+    min-width: var(--rx-select-ref-width, 100%);
+  }
+
+  .dropdown-menu-env {
+    background-color: var(--custom-onsurface-layer-1);
+    z-index: 1000;
+    padding: 0;
+  }
+
+  .account-toggle {
+    background-color: var(--custom-onsurface-layer-2);
+  }
+
+  .account-toggle:hover {
+    background-color: var(--custom-onsurface-layer-3) !important;
+  }
+
+  .account-balance-color {
+    color: var(--bs-tertiary-color);
+  }
+
+  .delegation-alert {
+    font-size: 0.85rem;
+  }
+
+  .delegation-address {
+    max-width: 150px;
+  }
+
+  .deployed-contracts-section {
+    color: var(--bs-tertiary-color);
   }

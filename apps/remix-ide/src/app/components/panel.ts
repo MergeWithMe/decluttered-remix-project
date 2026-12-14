@@ -1,4 +1,3 @@
-import React from 'react' // eslint-disable-line
 import { EventEmitter } from 'events'
 import { HostPlugin } from '@remixproject/engine-web' // eslint-disable-line
 import { PluginRecord } from '@remix-ui/panel'

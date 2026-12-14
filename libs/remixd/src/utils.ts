@@ -105,17 +105,37 @@ function resolveDirectory (dir: string, sharedFolder: string): ResolveDirectory 
   return ret
 }
 
-/**
- * returns the absolute path of the given @arg url
- *
- * @param {String} url - Remix-IDE URL instance
- * @return {String} extracted domain name from url
- */
-function getDomain (url: string) {
-  // eslint-disable-next-line
-  const domainMatch = url.match(/^(?:https?:\/\/)?(?:[^@\n]+@)?(?:www\.)?([^:\/\n?]+)/img)
-
-  return domainMatch ? domainMatch[0] : null
+/** Only an IDE served from this computer may connect. */
+function isLoopbackOrigin (url: string): boolean {
+  try {
+    return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname)
+  } catch (e) {
+    return false
+  }
 }
 
-export { absolutePath, relativePath, walkSync, resolveDirectory, getDomain, normalizePath }
+/**
+ * Environment for external tools (hardhat, forge, truffle, slither): everything except local addresses goes to a
+ * proxy that does not exist, so they can neither download compilers nor report usage.
+ */
+function offlineEnvironment (): NodeJS.ProcessEnv {
+  const proxy = 'http://127.0.0.1:9'
+  const direct = 'localhost,127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16'
+  return {
+    ...process.env,
+    HTTP_PROXY: proxy,
+    HTTPS_PROXY: proxy,
+    ALL_PROXY: proxy,
+    NO_PROXY: direct,
+    http_proxy: proxy,
+    https_proxy: proxy,
+    all_proxy: proxy,
+    no_proxy: direct,
+    npm_config_offline: 'true',
+    FOUNDRY_OFFLINE: 'true',
+    HARDHAT_DISABLE_TELEMETRY_PROMPT: 'true',
+    DO_NOT_TRACK: '1'
+  }
+}
+
+export { absolutePath, relativePath, walkSync, resolveDirectory, isLoopbackOrigin, offlineEnvironment, normalizePath }

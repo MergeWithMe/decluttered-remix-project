@@ -51,7 +51,7 @@ const ActionNotificationBar = ({ notification, onActionClick }: ActionNotificati
           type="button"
           className="btn-close ms-2"
           aria-label={intl.formatMessage({ id: 'remixApp.closeNotification' })}
-          style={{ fontSize: '0.65rem' }}
+          style={{ fontSize: '0.75rem' }}
           onClick={handleDismiss}
         />
       </div>

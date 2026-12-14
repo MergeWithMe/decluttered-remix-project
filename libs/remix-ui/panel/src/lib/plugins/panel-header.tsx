@@ -1,11 +1,9 @@
-import React, {useEffect, useState, useContext} from 'react' // eslint-disable-line
+import React, {useEffect, useState} from 'react' // eslint-disable-line
 import { FormattedMessage, useIntl } from 'react-intl'
 import { PluginRecord } from '../types'
 //@ts-ignore
 import './panel.css'
 import { CustomTooltip, RenderIf, RenderIfNot } from '@remix-ui/helper'
-import { TrackingContext } from '@remix-ide/tracking'
-import { PluginPanelEvent } from '@remix-api'
 
 export interface RemixPanelProps {
   plugins: Record<string, PluginRecord>,
@@ -18,12 +16,9 @@ export interface RemixPanelProps {
 }
 const RemixUIPanelHeader = (props: RemixPanelProps) => {
   const [plugin, setPlugin] = useState<PluginRecord>()
-  const [toggleExpander, setToggleExpander] = useState<boolean>(false)
-  const { trackMatomoEvent } = useContext(TrackingContext)
   const intl = useIntl()
 
   useEffect(() => {
-    setToggleExpander(false)
     if (props.plugins) {
       const p = Object.values(props.plugins).find((pluginRecord) => {
         return pluginRecord.active === true
@@ -32,18 +27,12 @@ const RemixUIPanelHeader = (props: RemixPanelProps) => {
     }
   }, [props])
 
-  const toggleClass = () => {
-    setToggleExpander(!toggleExpander)
-  }
-
   const pinPlugin = () => {
     props.pinView && props.pinView((plugin as PluginRecord).profile, (plugin as PluginRecord).view)
-    trackMatomoEvent?.({ category: 'pluginPanel', action: 'pinToRight', name: (plugin as PluginRecord).profile.name })
   }
 
   const unPinPlugin = () => {
     props.unPinView && props.unPinView((plugin as PluginRecord).profile)
-    trackMatomoEvent?.({ category: 'pluginPanel', action: 'pinToLeft', name: (plugin as PluginRecord).profile.name })
   }
 
   const togglePanelHandler = () => {
@@ -52,38 +41,6 @@ const RemixUIPanelHeader = (props: RemixPanelProps) => {
 
   const maximizePanelHandler = () => {
     props.maximizePanel && props.maximizePanel()
-  }
-
-  const tooltipChild = <i className={`px-1 ms-2 pt-1 pb-2 ${!toggleExpander ? 'fas fa-angle-right' : 'fas fa-angle-down bg-light'}`} aria-hidden="true"></i>
-
-  const FilePanelHeading = () => {
-
-    return (
-      <section className="px-1 pt-2 pb-0 d-flex flex-row align-items-center">
-        <div className="bg-light rounded-4 p-3">
-          <i className="far fa-copy fs-3"></i>
-        </div>
-        <div className="d-flex flex-column ms-4">
-          <h6><FormattedMessage id="panel.fileExplorerTitle" /></h6>
-          <div className=""><FormattedMessage id="panel.fileExplorerDescription" /></div>
-        </div>
-      </section>
-    )
-  }
-
-  const RemixAiPanelHeading = () => {
-
-    return (
-      <section className="px-1 pt-2 pb-0 d-flex flex-row align-items-center">
-        <div className="bg-light rounded-4 p-3">
-          <i className="fa-kit fa-remixai fs-3"></i>
-        </div>
-        <div className="d-flex flex-column ms-4">
-          <h6><FormattedMessage id="panel.remixAiTitle" /></h6>
-          <div className=""><FormattedMessage id="panel.remixAiDescription" /></div>
-        </div>
-      </section>
-    )
   }
 
   return (
@@ -137,40 +94,6 @@ const RemixUIPanelHeader = (props: RemixPanelProps) => {
           }
         </div>
       </div>
-      <div className={`mx-3 mb-2 flex-column ${toggleExpander ? 'd-flex' : 'd-none'}`}>
-        <div className="bg-light p-3 rounded">
-          <div className="border-bottom pb-2 mb-2 font-weight-bold card-title">
-            <FormattedMessage id="panel.pluginDetails" defaultMessage="Plugin details" />
-          </div>
-
-          {plugin?.profile?.maintainedBy && (
-            <div className="d-flex align-items-center mb-3">
-              <span className={`font-weight-bold ${plugin.profile.maintainedBy.toLowerCase() === 'remix' ? 'text-success' : ''}`}>
-                <FormattedMessage id="panel.maintainedByLabel" /> {plugin.profile.maintainedBy}
-              </span>
-              <i className={`fa-solid fa-shield-halved ms-2 ${plugin.profile.maintainedBy.toLowerCase() === 'remix' ? 'text-success' : 'text-body-secondary'}`}></i>
-            </div>
-          )}
-
-          {plugin?.profile?.description && (
-            <div className="mb-3">
-              <label className="text-body-secondary d-block mb-1">
-                <FormattedMessage id="panel.description" />
-              </label>
-              <span className="small">{plugin.profile.description}</span>
-            </div>
-          )}
-
-          {plugin?.profile?.repo && (
-            <span className="d-flex flex-row align-items-center d-block mb-1">
-              <a href={plugin?.profile?.repo} target="_blank" rel="noreferrer">
-                <FormattedMessage id="panel.makeAnissue" />
-              </a>
-            </span>
-          )}
-        </div>
-      </div>
-
     </header>
   )
 }

@@ -9,7 +9,7 @@ This library was generated with [Nx](https://nx.dev).
 -	Click generate option
 -	Select **@nrwl/react - application**
 - Enter the name of the application
-- Set **e2eTestRunner** to **none**. (This is because we run e2e tests with nightwatch)
+- Set **e2eTestRunner** to **none**. (The e2e tests are in `tests/` and run with Playwright)
 - Set **unitTestRunner** to **none**.
 - Click the run button in the top right corner of the generate page.
 - Your react application should be created in **{root}/apps** directory.

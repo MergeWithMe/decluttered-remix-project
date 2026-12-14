@@ -76,7 +76,7 @@ export class SlitherClient extends PluginClient {
         const errMsg = '[Slither Analysis]: Cannot analyse in read-only mode'
         return reject(new Error(errMsg))
       }
-      const options = { cwd: this.currentSharedFolder, shell: true }
+      const options = { cwd: this.currentSharedFolder, shell: true, env: utils.offlineEnvironment() }
       const { currentVersion, optimize, evmVersion } = compilerConfig
       if (currentVersion && currentVersion.includes('+commit')) {
         // Get compiler version with commit id e.g: 0.8.2+commit.661d110
@@ -88,7 +88,7 @@ export class SlitherClient extends PluginClient {
           solcOutput = execSync('solc --version', options)
         } catch (err) {
           console.log(err)
-          reject(new Error('Error in running solc command'))
+          return reject(new Error('Error in running solc command'))
         }
         if (!solcOutput.toString().includes(versionString)) {
           console.log('\x1b[32m%s\x1b[0m', '[Slither Analysis]: Compiler version is different from installed solc version')
@@ -97,18 +97,15 @@ export class SlitherClient extends PluginClient {
           // List solc versions installed using solc-select
           try {
             const solcSelectInstalledVersions: Buffer = execSync('solc-select versions', options)
-            // Check if required version is already installed
             if (!solcSelectInstalledVersions.toString().includes(version)) {
-              console.log('\x1b[32m%s\x1b[0m', `[Slither Analysis]: Installing ${version} using solc-select`)
-              // Install required version
-              execSync(`solc-select install ${version}`, options)
+              return reject(new Error(`solc ${version} is not installed. Install it with "solc-select install ${version}" or choose another compiler version.`))
             }
             console.log('\x1b[32m%s\x1b[0m', `[Slither Analysis]: Setting ${version} as current solc version using solc-select`)
             // Set solc current version as required version
             execSync(`solc-select use ${version}`, options)
           } catch (err) {
             console.log(err)
-            reject(new Error('Error in running solc-select command'))
+            return reject(new Error('Error in running solc-select command'))
           }
         } else console.log('\x1b[32m%s\x1b[0m', '[Slither Analysis]: Compiler version is same as installed solc version')
       }
@@ -148,7 +145,7 @@ export class SlitherClient extends PluginClient {
       console.log('\x1b[32m%s\x1b[0m', '[Slither Analysis]: Running Slither...')
       // Added `stdio: 'ignore'` as for contract with NPM imports analysis which is exported in 'stderr'
       // get too big and hangs the process. We process analysis from the report file only
-      const child = spawn(cmd, { cwd: this.currentSharedFolder, shell: true, stdio: 'ignore' })
+      const child = spawn(cmd, { cwd: this.currentSharedFolder, shell: true, stdio: 'ignore', env: utils.offlineEnvironment() })
 
       const response = {}
       child.on('close', () => {

@@ -1,9 +1,9 @@
 import { fileStatusResult, sourceControlGroup } from "../../../types";
 import React from "react";
 import path from "path";
-import { gitActionsContext, pluginActionsContext } from "../../../state/context";
+import { gitActionsContext } from "../../../state/context";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faGlobe, faMinus, faPlus, faUndo } from "@fortawesome/free-solid-svg-icons";
+import { faMinus, faPlus, faUndo } from "@fortawesome/free-solid-svg-icons";
 
 export interface SourceControlItemButtonsProps {
   file: fileStatusResult,
@@ -13,7 +13,6 @@ export interface SourceControlItemButtonsProps {
 export const SourceControlItemButtons = (props: SourceControlItemButtonsProps) => {
   const { file, group } = props;
   const actions = React.useContext(gitActionsContext)
-  const pluginActions = React.useContext(pluginActionsContext)
 
   function RenderButtons() {
     const status = file.statusNames

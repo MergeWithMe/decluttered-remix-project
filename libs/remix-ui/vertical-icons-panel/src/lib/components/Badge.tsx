@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import React, { useEffect } from 'react'
+import React from 'react'
 import { BadgeStatus } from './Icon'
 import { CustomTooltip } from '@remix-ui/helper'
-import { FormattedMessage } from 'react-intl'
 interface BadgeProps {
   badgeStatus?: BadgeStatus
 }
@@ -30,22 +29,6 @@ function Badge({ badgeStatus }: BadgeProps) {
       break
     case 'failed':
       classes += ' fas fa-exclamation-triangle text-' + type + ' ' + 'remixui_statusCheck'
-      break
-    // Cloud workspace status icons
-    case 'login':
-      classes += ' fas fa-sign-in-alt text-' + type + ' ' + 'remixui_statusCheck'
-      break
-    case 'cloud-off':
-      classes += ' fas fa-cloud text-' + type + ' ' + 'remixui_statusCheck'
-      break
-    case 'synced':
-      classes += ' fas fa-cloud text-' + type + ' ' + 'remixui_statusCheck'
-      break
-    case 'autosave':
-      classes += ' fas fa-cloud-upload-alt text-' + type + ' ' + 'remixui_statusCheck'
-      break
-    case 'syncing':
-      classes += ' fas fa-sync fa-spin text-' + type + ' ' + 'remixui_statusCheck'
       break
     case 'error':
       classes += ' fas fa-exclamation-circle text-' + type + ' ' + 'remixui_statusCheck'

@@ -1,9 +1,6 @@
 import { hashMessage } from "ethers"
 import JSZip from "jszip"
 import { fileSystem } from "../fileSystem"
-import { trackMatomoEvent } from '@remix-api'
-
-import type { MatomoEvent } from '@remix-api'
 
 function isFileSystemUtilityDebugEnabled(): boolean {
   try {
@@ -17,16 +14,6 @@ function logFileSystemUtility(...args: any[]): void {
   if (isFileSystemUtilityDebugEnabled()) console.log(...args)
 }
 
-// Helper function to track events using MatomoManager instance
-function track(event: MatomoEvent) {
-  try {
-    if (typeof window !== 'undefined' && window._matomoManagerInstance) {
-      window._matomoManagerInstance.trackEvent(event)
-    }
-  } catch (error) {
-    // Silent fail for tracking
-  }
-}
 export class fileSystemUtility {
   migrate = async (fsFrom: fileSystem, fsTo: fileSystem) => {
     try {
@@ -51,14 +38,12 @@ export class fileSystemUtility {
         logFileSystemUtility('file migration successful')
         return true
       } else {
-        track({ category: 'Migrate', action: 'error', name: 'hash mismatch', isClick: false })
         logFileSystemUtility('file migration failed falling back to ' + fsFrom.name)
         fsTo.loaded = false
         return false
       }
     } catch (err) {
       logFileSystemUtility(err)
-      track({ category: 'Migrate', action: 'error', name: err && err.message, isClick: false })
       logFileSystemUtility('file migration failed falling back to ' + fsFrom.name)
       fsTo.loaded = false
       return false
@@ -78,9 +63,7 @@ export class fileSystemUtility {
       const date = today.getFullYear() + '-' + (today.getMonth() + 1) + '-' + today.getDate()
       const time = today.getHours() + 'h' + today.getMinutes() + 'min'
       this.saveAs(blob, `remix-backup-at-${time}-${date}.zip`)
-      track({ category: 'Backup', action: 'download', name: 'preload', isClick: true })
     } catch (err) {
-      track({ category: 'Backup', action: 'error', name: err && err.message, isClick: false })
       logFileSystemUtility(err)
     }
   }
@@ -174,41 +157,3 @@ export class fileSystemUtility {
   }
 }
 
-/* eslint-disable no-template-curly-in-string */
-export const migrationTestData = {
-  '.workspaces': {
-    children: {
-      '.workspaces/default_workspace': {
-        children: {
-          '.workspaces/default_workspace/README.txt': {
-            content: 'TEST README'
-          }
-        }
-      },
-      '.workspaces/emptyspace': {
-
-      },
-      '.workspaces/workspace_test': {
-        children: {
-          '.workspaces/workspace_test/TEST_README.txt': {
-            content: 'TEST README'
-          },
-          '.workspaces/workspace_test/test_contracts': {
-            children: {
-              '.workspaces/workspace_test/test_contracts/1_Storage.sol': {
-                content: 'testing'
-              },
-              '.workspaces/workspace_test/artifacts': {
-                children: {
-                  '.workspaces/workspace_test/artifacts/Storage_metadata.json': {
-                    content: '{ "test": "data" }'
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}

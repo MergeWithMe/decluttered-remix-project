@@ -8,7 +8,7 @@ const profile = {
   name: 'udappEnv',
   displayName: 'Udapp Environment',
   description: 'Maintains the schema for deployment and execution environment',
-  methods: ['getUI', 'getSelectedAccount', 'setSelectedAccount', 'getLoadedAccounts', 'isSmartAccount', 'getDefaultProvider', 'getPassphrasePrompt', 'getSelectedProvider', 'getNetwork', 'changeExecutionContext'],
+  methods: ['getUI', 'getSelectedAccount', 'setSelectedAccount', 'getLoadedAccounts', 'getDefaultProvider', 'getPassphrasePrompt', 'getPassphrase', 'getSelectedProvider', 'getNetwork', 'changeExecutionContext'],
   events: []
 }
 
@@ -18,7 +18,6 @@ export class EnvironmentPlugin extends Plugin {
   getWidgetState: (() => WidgetState) | null = null
   private getDispatch: (() => React.Dispatch<Actions>) | null = null
   private isInitialized: boolean = false
-  injectedProviderPlugins: string[] = []
 
   constructor () {
     super(profile)
@@ -57,15 +56,6 @@ export class EnvironmentPlugin extends Plugin {
     return state?.accounts?.defaultAccounts || []
   }
 
-  isSmartAccount (address: string) {
-    const state = this.getWidgetState?.()
-    const smartAccounts = state?.accounts?.smartAccounts || []
-    if (Array.isArray(smartAccounts)) {
-      return smartAccounts.some((account: Account) => account.account === address)
-    }
-    return false
-  }
-
   getDefaultProvider () {
     const state = this.getWidgetState?.()
 
@@ -85,6 +75,10 @@ export class EnvironmentPlugin extends Plugin {
 
   getPassphrasePrompt(): React.ReactElement {
     return <PassphraseCreationPrompt udappEnv={this} />
+  }
+
+  getPassphrase(): string | null {
+    return this.getWidgetState()?.matchPassphrase
   }
 
   setMatchPassphrase(matchPassphrase: string) {

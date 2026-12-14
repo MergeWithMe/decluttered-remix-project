@@ -1,292 +1,103 @@
-# Claude Code Context for Remix Project
+# Claude Code Context for Remix Local
 
-> **Purpose**: This document provides context for Claude Code (AI assistant) when working on the Remix Project. Read this at the start of conversations to understand the codebase structure, conventions, and common patterns.
+> **Purpose**: Context for Claude Code (AI assistant). Read this at the start of conversations to understand the codebase structure, conventions and common patterns.
 
 ## Project Identity
 
-**Remix Project** is a comprehensive smart contract development toolset for Ethereum, including Remix Web3 (web and desktop), plugins, and libraries for Solidity development, testing, debugging, and deployment.
+**Remix Local** is a decluttered, self-contained version of the Remix IDE for Solidity (web and desktop). It is based on https://github.com/remix-project-org/remix-project, where `master` comes from.
 
-- **Repository**: https://github.com/remix-project-org/remix-project
-- **Architecture**: Nx monorepo with Yarn workspaces
-- **Main Branch**: `master`
-- **Default Project**: `remix-ide`
-- **Tech Stack**: React 18, TypeScript, Nx 15.7.1, Webpack 5, Node 20+
+- **Architecture**: Nx monorepo, Yarn 1
+- **Tech Stack**: React 18, TypeScript, Nx 15.7.1, Webpack 5 + Babel, Node 20+, Electron for the desktop app
 
-## Critical Context
+## The Rule: No Internet
 
-### Monorepo Structure
+This is the reason the project exists. At runtime nothing may leave this computer or its private network:
+
+- No telemetry, AI, accounts, cloud storage, plugin store, downloads or uploads. Don't add them back, not even as an option.
+- Ethereum nodes only on loopback or private addresses (10.x, 172.16-31.x, 192.168.x). Forking only from such a node.
+- Hostnames other than `localhost` are rejected on purpose, resolving them would already leak a DNS query.
+- Compilers, Solidity packages, fonts, icons and type definitions are bundled.
+
+Every new connection to a user given URL goes through `assertLocalUrl` from `libs/remix-lib/src/network-policy.ts`. These layers enforce the rule, keep them in step:
+
+| Layer | Where |
+| --- | --- |
+| Address rules | `libs/remix-lib/src/network-policy.ts` |
+| Content Security Policy | `apps/remix-ide/src/index.html`, widened for LAN nodes by `scripts/serve-local.js` |
+| Browser features the CSP does not cover | `apps/remix-ide/src/assets/js/network-guard.js` |
+| User scripts in a sandboxed frame | `apps/script-runner`, `apps/remix-ide/src/app/plugins/script-runner-bridge.ts` |
+| Electron requests, sockets, DNS, navigation | `apps/remixdesktop/src/lib/` (`networkPolicy`, `networkLock`, `nodeNetworkGuard`, `offlineEnv`) |
+
+`tests/network.spec.ts`, `tests/lan.spec.ts` and `tests/desktop.spec.ts` check the layers. Every browser test also fails if the page contacts anything but itself.
+
+## Structure
 
 ```
-remix-project/
-├── apps/          # 16+ deployable applications
-│   ├── remix-ide/              # Main web IDE (default project)
-│   ├── remixdesktop/           # Electron desktop app
-│   ├── remix-ide-e2e/          # Nightwatch E2E tests
-│   ├── circuit-compiler/       # Circuit compilation
-│   ├── contract-verification/  # Contract verification tools
-│   ├── noir-compiler/          # Noir language support
-│   ├── solidity-compiler/      # Solidity compiler wrapper
-│   └── [others...]
-└── libs/          # 19+ shared libraries
-    ├── remix-analyzer/         # Static analysis & security checks
-    ├── remix-debug/            # Transaction debugger
-    ├── remix-solidity/         # Compiler management
-    ├── remix-tests/            # Solidity unit testing
-    ├── remix-ai-core/          # AI features & MCP server ⭐
-    ├── remix-core-plugin/      # Plugin base classes
-    ├── remix-ui/               # React component library (many sub-packages)
-    ├── remixd/                 # Local filesystem daemon
-    └── [others...]
+apps/
+├── remix-ide/        # Web IDE (default project), also the UI of the desktop app
+├── remixdesktop/     # Electron app, own package.json and yarn.lock
+├── script-runner/    # Runs the scripts of the user, compiles TypeScript
+├── solhint/          # Linter plugin
+├── doc-gen/          # Contract documentation
+└── doc-viewer/
+libs/                 # See libs/README.md
+scripts/              # fetch-vendor, serve-local, test, typecheck
+tests/                # Playwright tests of web and desktop
+vendor/               # Compilers and Solidity packages, only the manifests are in git
 ```
 
-### Key Libraries to Know
+Important places:
 
-**remix-ai-core** (Important for AI features):
-- Location: `libs/remix-ai-core/src/`
-- Structure:
-  - `agents/`: Code explanation, security, completion, workspace agents
-  - `remix-mcp-server/`: MCP (Model Context Protocol) server implementation
-    - `handlers/`: Tool handlers (compilation, debugging, deployment, file management)
-    - `providers/`: Resource providers (compilation, project, deployment, tutorials)
-    - `middleware/`: Security, validation
-  - `inferencers/`: Local (Ollama) and remote AI model integration
-  - `prompts/`: System prompts and prompt builders
+- **Compilers**: `apps/remix-ide/src/app/plugins/compiler-loader.ts` loads them from the build, `vendor/solc/manifest.json` pins them
+- **Imports**: `libs/remix-core-plugin/src/lib/compiler-content-imports.ts` resolves them from the workspace and `vendor/contracts`
+- **Forks**: `ForkedBlockState` and `ForkStateManager` in `libs/remix-simulator/src/vm-context.ts`
+- **Environments**: `libs/remix-ui/run-tab-environment/`
+- **Code colors**: themes in `libs/remix-ui/editor/src/lib/code-colors.ts`, Solidity grammar in `syntaxes/solidity.ts` next to it
+- **Plugins of the IDE**: registered in `apps/remix-ide/src/app.ts`
 
-**remix-core-plugin**:
-- Base classes for plugin development
-- Plugin architecture based on `@remixproject/engine`
-- Event-driven communication
-
-**remix-ui**:
-- Modular React components in separate packages
-- Each concern has its own sub-package (e.g., `remix-ui/terminal`, `remix-ui/editor`)
-- Uses Bootstrap 5 and React hooks
-
-**remix-ide-e2e**:
-- Nightwatch-based E2E tests
-- Tests organized by feature with groups: `<testname>_group<number>.test.js`
-- Group tags allow parallel execution: `#group1`, `#group2`, etc.
-- Special requirements:
-  - `ballot` tests need Ganache running locally
-  - `remixd` tests need remixd daemon running
-  - `gist` tests need GitHub token in `.env`
-
-## Development Commands
+## Commands
 
 ```bash
-# Initial setup
-yarn install
-yarn run build:libs    # Always build libs first
-yarn build             # Build entire project
-yarn serve             # Dev server (http://127.0.0.1:8080)
-yarn serve:hot         # With hot module reload
+yarn                       # npm packages, once
+yarn vendor:fetch          # compilers and Solidity packages, once. The only script that downloads
+yarn vendor:fetch --check  # verifies them without network
 
-# Library-specific
-nx build <library-name>
-nx test <library-name>
-nx lint <library-name>
+yarn build:production      # into dist/apps/remix-ide
+yarn start                 # serves that build, [--port 8080] [--nodes local-nodes.json]
+yarn serve                 # development server on http://127.0.0.1:8080, serve:hot with hot reload
 
-# E2E testing
-yarn build:e2e                                    # Build tests first
-yarn test:e2e --test=<testname> --group=group1   # Run specific group
-yarn test:e2e --test=<testname>                  # Run all groups
-yarn run select_test                             # Interactive selector
+yarn build:desktop         # web build for the desktop app, also replaces dist/apps/remix-ide
+cd apps/remixdesktop && yarn start:production
+yarn package:desktop       # both builds and the package, on Linux an AppImage in apps/remixdesktop/release
 
-# Production
-yarn run build:production
-yarn run serve:production
-
-# Utilities
-nx dep-graph          # View dependency graph
-yarn format           # Format code
+yarn typecheck             # the build does not check types, run this after every change
+yarn test [library ...]    # unit tests from source
+yarn test:e2e              # Playwright on the production build, CHROMIUM_PATH=... for another Chromium
+yarn test:e2e solidity     # one file. "desktop" needs a display and both desktop builds
 ```
 
-## Important Patterns & Conventions
+Every push to `local-only` builds, tests and releases the AppImage, see `.github/workflows/appimage.yml`. New tests of the desktop app run there too, against the AppImage.
 
-### File Organization
-- TypeScript path aliases defined in `tsconfig.base.json`
-- Use `@remix-project/<library-name>` imports, not relative paths across libraries
-- Each library has: `src/`, `README.md`, `package.json`, `tsconfig.json`
+## Conventions
 
-### Testing Patterns
-- Unit tests: Jest, located alongside source files
-- E2E tests: Nightwatch, in `apps/remix-ide-e2e/src/tests/`
-- Group tags in E2E: `'Test description #group1': function (browser) { ... }`
-- Must add `'@disabled': true` to test file metadata when using groups
-
-### Plugin Architecture
-- Plugins extend base classes from `remix-core-plugin`
-- Communication via event system
-- API contracts defined in `remix-api`
-- Uses `@remixproject/engine` framework
-
-### UI Component Pattern
-```typescript
-import React from 'react'
-
-interface ComponentProps {
-  // props
-}
-
-export const Component: React.FC<ComponentProps> = (props) => {
-  // React hooks for state
-  // Bootstrap 5 for styling
-  return <div>...</div>
-}
-```
-
-### Internationalization
-- Uses react-intl with FormattedMessage
-- Translations managed via CrowdIn (NOT GitHub PRs)
-- Locale files in `apps/remix-ide/src/app/tabs/locales/`
-- Always provide `id` prop, `defaultMessage` only for dynamic IDs
-
-## When Working on This Codebase
-
-### Always Check First
-1. **Build libs before building apps**: `yarn run build:libs` before `yarn build`
-2. **Nx cache**: Uses Nx Cloud for caching (configured in `nx.json`)
-3. **Node version**: Requires Node 20+ (check `package.json` engines)
-4. **Branch strategy**: PRs should target `master` branch
-
-### Common Locations
-- **Tests**: `apps/remix-ide-e2e/src/tests/` (E2E), `<library>/src/**/*.spec.ts` (unit)
-- **UI Components**: `libs/remix-ui/<component>/src/lib/`
-- **Plugin Code**: `libs/remix-core-plugin/src/`
-- **AI Features**: `libs/remix-ai-core/src/`
-- **Documentation**: `README.md` in each library/app
-- **Contributing Guide**: `CONTRIBUTING.md` at root
-
-### File Reading Strategy
-When exploring the codebase:
-1. Start with `README.md` files in relevant directories
-2. Check `package.json` for dependencies and scripts
-3. Look for TypeScript interfaces/types to understand data structures
-4. Read tests to understand expected behavior
-5. For AI features, check `libs/remix-ai-core/src/` structure
-
-### Code Style
-- Follow JavaScript Standard Style
-- TypeScript preferred for new code
-- Run `yarn format` before committing
-- Avoid over-engineering: keep changes focused and minimal
-
-### Typical Task Workflows
-
-**Adding a new library:**
-```bash
-nx generate @nrwl/node:library <name>
-# Update build:libs script in package.json
-# Add README.md
-```
-
-**Adding UI component:**
-- Create in `libs/remix-ui/<component>/src/lib/`
-- Export from package index
-- Add tests alongside component
-- Use existing Bootstrap 5 classes
-
-**Adding E2E test:**
-- Create in `apps/remix-ide-e2e/src/tests/`
-- Use group tags: `#group1`, `#group2`, etc.
-- Add `'@disabled': true` to metadata
-- Build with `yarn build:e2e` before running
-
-**Adding AI features:**
-- Agents: `libs/remix-ai-core/src/agents/`
-- MCP Handlers: `libs/remix-ai-core/src/remix-mcp-server/handlers/`
-- Resource Providers: `libs/remix-ai-core/src/remix-mcp-server/providers/`
-- Prompts: `libs/remix-ai-core/src/prompts/`
-
-## Environment Variables
-
-- `NX_CLOUD_ACCESS_TOKEN`: Nx Cloud authentication (read from env)
-- `NX_ENDPOINTS_URL`: API endpoints (used in serve:endpoints, serve:ngrok)
-- `NX_DESKTOP_FROM_DIST`: Desktop build configuration flag
-- `WALLET_CONNECT_PROJECT_ID`: WalletConnect integration
+- `@remix-project/<library>` and `@remix-ui/<component>` imports across libraries, not relative paths
+- TypeScript for new code, JavaScript Standard Style, changes focused and minimal
+- React components with hooks and Bootstrap 5 classes, in `libs/remix-ui/<component>/src/lib/`
+- Plugins talk through `@remixproject/engine`: `this.call(plugin, method)`, `this.on(plugin, event)`. Types are in `libs/remix-api`
+- Sizes of text in `rem`, at least `0.75rem`, never in `px`. The root size is the "Text size" setting (default 125%). Use `scaleTextSize` where pixels are needed
+- Texts: react-intl `FormattedMessage` with an `id`. The locale files in `apps/remix-ide/src/app/tabs/locales/` are edited directly, `en` is the fallback
+- Unit tests in `test/` of the library, browser tests in `tests/` with the helpers of `tests/ide.ts`
 
 ## Known Issues & Quirks
 
-1. **Memory issues**: May need to increase Node memory for builds
-   - `node --max-old-space-size=8192` is used in some scripts
-
-2. **Nx cache**: Sometimes needs clearing with `--skip-nx-cache` flag
-
-3. **E2E tests**:
-   - Must build with `yarn build:e2e` after any test file changes
-   - Script at `apps/remix-ide-e2e/src/buildGroupTests.js` processes group tags
-   - Some tests require external services (Ganache, remixd)
-
-4. **Hot reload**: Use `yarn serve:hot` for frontend changes, not just `yarn serve`
-
-5. **Import resolution**: Complex import resolver with support for npm, GitHub, IPFS, Swarm
-   - See `apps/remix-ide-e2e/README.md` for 14 test groups covering different scenarios
-
-6. **Plugin engine**: Uses custom plugin engine from `@remixproject/engine` package
-
-7. **Testing in the VS Code integrated browser (agent browser / Playwright tools)**: that browser is Electron, and its user agent contains `Electron/x.y.z`. The `is-electron` check then boots Remix as **Remix Desktop**, and the web IDE doesn't load correctly. Before testing `http://127.0.0.1:8080`, strip that token with an init script and reload:
-   ```js
-   await page.addInitScript(() => {
-     const ua = navigator.userAgent.replace(/\s*Electron\/\S+/, '')
-     Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => ua, configurable: true })
-   })
-   await page.reload()
-   await page.waitForSelector('[data-id="remixIDE"]:not(.d-none)', { timeout: 90000 })
-   ```
-   The init script applies to every later navigation of that page; a newly opened page needs it again. Check with `navigator.userAgent` (no `Electron/`) and a visible `.top-bar`. `runPlaywrightCode` runs plain JS, so don't use TypeScript syntax such as `as any`.
-
-8. **Signing in as a test user in the browser**: load the IDE with `#e2e_pool_key=<key>` in the URL (optionally `&e2e_feature_groups=<group>[,<group>]`, e.g. `beta`, `ai-pro`, `e2e-unlimited-quota`; leave it out for a plain free-tier account). The login modal then shows an **E2E Test Pool** button (`data-id="loginModalE2EPoolButton"`), which checks out an exclusive pooled account without OAuth (`auth.login('test')`). The key is a secret: ask the user for it, or read `E2E_POOL_KEY` / `E2E_POOL_API_KEY` from the environment, and **never commit it** to the repo or docs. Call `auth.poolRelease()` when you're done so the account goes back to the pool (see `apps/remix-ide-e2e/src/helpers/e2ePool.ts`).
-
-9. **Which backend a local IDE talks to**: `preload.tsx` always runs endpoint discovery against `https://api.remix.live/.well-known/remix-config`, and the production API answers based on the request `Origin`. Local dev origins (`http://localhost:8080`, `http://127.0.0.1:8080`) are pointed at the sandbox/staging instance automatically (currently `https://tokens.staging.remix.live`), while `https://remix.ethereum.org` gets `https://api.remix.live`. You don't need `NX_ENDPOINTS_URL` for local testing against the sandbox; plain `yarn serve` is enough. Check what a given origin resolves to with `curl -H "Origin: http://localhost:8080" https://api.remix.live/.well-known/remix-config`.
-
-## Project-Specific Knowledge
-
-### Ethereum/Solidity Context
-- This is a Solidity IDE, so many libraries deal with:
-  - Solidity compilation and AST parsing
-  - EVM debugging and transaction tracing
-  - Static analysis for security vulnerabilities
-  - Smart contract testing and deployment
-
-### Desktop vs Web IDE
-- `remix-ide`: Web application (main focus)
-- `remixdesktop`: Electron wrapper with additional local file access
-- Both share most code but have different build configurations
-
-### Plugin System
-- Remix is highly extensible through plugins
-- Plugins can be loaded from URLs, local files, or built-in
-- Communication via pub/sub event system
-- Each plugin has a profile (name, description, methods, events)
-
-### Testing Philosophy
-- Group-based E2E tests for parallel execution
-- Tests can run in isolation or all groups sequentially
-- CircleCI runs tests in parallel across multiple containers
-- Can tag tests with `#flaky` to run across all instances
-
-## Documentation & Resources
-
-- **Main Docs**: https://remix-ide.readthedocs.io/en/latest/
-- **Discord**: https://discord.gg/MzhfCGstNA
-- **Contributing**: See `CONTRIBUTING.md` at root
-- **Libs Overview**: See `libs/README.md`
-- **E2E Testing**: See `apps/remix-ide-e2e/README.md`
-- **MetaMask Testing**: See `apps/remix-ide-e2e/METAMASK.md`
-- **CircleCI**: See `apps/remix-ide-e2e/CIRCLE_CI.md`
-
-## Updates to This File
-
-Team members should update this file when:
-- New critical patterns emerge
-- Project structure changes significantly
-- Important conventions are established
-- Common pitfalls are discovered
-- New tools or workflows are adopted
-
-**Format**: Keep this document focused on what Claude needs to know, not general development docs.
+1. **Memory**: builds need up to 8 GB of heap, the scripts in `package.json` set it.
+2. **Nx cache**: use `--skip-nx-cache` if a build looks outdated. There is no Nx Cloud.
+3. **CSS class names** are partly put together at runtime. Search for parts of the name before removing a rule.
+4. **Desktop plugins** (`apps/remixdesktop/src/plugins`) have one client per window. It is dropped when the page reloads or the window closes, see `src/engine.ts`. Release watchers and processes in `closeClient`.
+5. **Desktop and LAN nodes**: a node has to accept the origin `app://remix-local`.
+6. **AppImage**: it adds itself to the application menu (`src/lib/menuEntry.ts`). Start other programs with `systemEnv()` or `offlineEnv()`, else they inherit its library paths.
+7. **Testing in an Electron based browser** (for example the integrated browser of VS Code): the user agent contains `Electron/x.y.z`, so the IDE starts as desktop app and does not load. Strip that token in an init script before loading the page.
 
 ---
 
-**Last Updated**: 2026-01-08 by team member
-**Purpose**: Context document for Claude Code AI assistant
+Keep this file focused on what Claude needs to know, not general development docs.

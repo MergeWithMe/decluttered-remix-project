@@ -54,7 +54,9 @@ export interface Options {
 }
 
 export interface CompilerConfiguration {
-  currentCompilerUrl: string,
+  currentCompilerUrl?: string,
+  /** solc-js object, used instead of currentCompilerUrl by the CLI */
+  compiler?: any,
   evmVersion: string,
   optimize: boolean,
   usingWorker?: boolean,

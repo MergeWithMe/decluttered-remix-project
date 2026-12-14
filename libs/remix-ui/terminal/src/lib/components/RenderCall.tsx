@@ -7,7 +7,7 @@ import { execution } from '@remix-project/remix-lib'
 
 const typeConversion = execution.typeConversion
 
-const RenderCall = ({ tx, resolvedData, logs, index, plugin, showTableHash, txDetails, modal, currency }) => {
+const RenderCall = ({ tx, resolvedData, logs, index, plugin, showTableHash, txDetails, modal }) => {
   const intl = useIntl()
   const to = resolvedData.contractName + '.' + resolvedData.fn
   const from = tx.from ? tx.from : ' - '
@@ -51,7 +51,7 @@ const RenderCall = ({ tx, resolvedData, logs, index, plugin, showTableHash, txDe
           </div>
         </span>
         <div className="remix_ui_terminal_buttons">
-          <div className="remix_ui_terminal_debug btn btn-primary btn-sm" style={{ padding:'.05rem .25rem', fontSize:'12px', fontWeight:700, fontFamily:'var(--bs-font-sans-serif)' }} onClick={(event) => debug(event, tx)}>
+          <div className="remix_ui_terminal_debug btn btn-primary btn-sm" style={{ padding:'.05rem .25rem', fontSize:'0.75rem', fontWeight:700, fontFamily:'var(--bs-font-sans-serif)' }} onClick={(event) => debug(event, tx)}>
             <FormattedMessage id="terminal.debug" />
           </div>
         </div>
@@ -60,7 +60,6 @@ const RenderCall = ({ tx, resolvedData, logs, index, plugin, showTableHash, txDe
       {showTableHash.includes(tx.hash)
         ? showTable(
           {
-            currency,
             'hash': tx.hash,
             'isCall': tx.isCall,
             'contractAddress': tx.contractAddress,

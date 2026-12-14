@@ -10,15 +10,6 @@ const profile: Profile = {
   description: 'Templates plugin',
 }
 
-type TemplateType = {
-  type: 'git' | 'plugin'
-  url?: string
-  branch?: string
-  name?: string
-  endpoint?: string
-  params?: any[]
-}
-
 export class TemplatesPlugin extends ElectronBasePlugin {
   clients: TemplatesPluginClient[] = []
   constructor() {
@@ -40,8 +31,6 @@ const clientProfile: Profile = {
   description: 'Templates plugin',
   methods: ['loadTemplateInNewWindow', 'openTemplate', 'addToCurrentElectronFolder'],
 }
-
-export type WorkspaceTemplate = 'gist-template' | 'code-template' | 'remixDefault' | 'blank' | 'ozerc20' | 'zeroxErc20' | 'ozerc721'
 
 class TemplatesPluginClient extends ElectronBasePluginClient {
 

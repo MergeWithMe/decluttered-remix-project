@@ -1,15 +1,13 @@
-import React, { useState, useEffect, useContext } from 'react'
+import React, { useState, useEffect } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { CopyToClipboard } from '@remix-ui/clipboard'
 import { formatUnits, parseUnits } from 'ethers'
 // eslint-disable-next-line @nrwl/nx/enforce-module-boundaries
 import { DeployPlugin } from 'apps/remix-ide/src/app/udapp/udappDeploy'
 import { DeployUdappTx, DeployUdappNetwork } from '../types'
-import { TrackingContext } from '@remix-ide/tracking'
 
 export function MainnetPrompt({ udappDeploy, tx, network, amount, gasEstimation, gasPriceValue }: { udappDeploy: DeployPlugin, tx: DeployUdappTx, network: DeployUdappNetwork, amount: string, gasEstimation: string, gasPriceValue: string }) {
   const intl = useIntl()
-  const { trackMatomoEvent } = useContext(TrackingContext)
   const [baseFee, setBaseFee] = useState<string>('')
   const [transactionFee, setTransactionFee] = useState<string>('')
   const [maxPriorityFee, setMaxPriorityFee] = useState<string>('')
@@ -89,9 +87,9 @@ export function MainnetPrompt({ udappDeploy, tx, network, amount, gasEstimation,
         </div>
         <div className="d-flex align-items-center">
           <span className="text-dark me-2"><FormattedMessage id="udapp.dataLabel" /></span>
-          <pre className="udapp_wrapword mb-0">
+          <pre className="mb-0 text-break" style={{ whiteSpace: 'pre-wrap' }}>
             {tx.data && tx.data.length > 50 ? tx.data.substring(0, 49) + '...' : tx.data}
-            <CopyToClipboard tip={intl.formatMessage({ id: 'udapp.copy' })} content={tx.data} callback={() => trackMatomoEvent?.({ category: 'udapp', action: 'copyTransactionData', name: 'clicked', isClick: true })} />
+            <CopyToClipboard tip={intl.formatMessage({ id: 'udapp.copy' })} content={tx.data} callback={() => {}} />
           </pre>
         </div>
         <div className="mb-3">
@@ -126,7 +124,7 @@ export function MainnetPrompt({ udappDeploy, tx, network, amount, gasEstimation,
                   onInput={(e: any) => onMaxPriorityFeeChange(e.target.value)}
                   defaultValue={maxPriorityFee}
                 />
-                <span title={intl.formatMessage({ id: 'udapp.gweiGasPriceInfo' })}>Gwei</span>
+                <span>Gwei</span>
               </div>
             </div>
             <div className="align-items-center my-1" title={intl.formatMessage({ id: 'udapp.title2' })}>
@@ -151,21 +149,8 @@ export function MainnetPrompt({ udappDeploy, tx, network, amount, gasEstimation,
             <span className="text-dark me-2 text-nowrap">
               <FormattedMessage id="udapp.gasPrice" />:
             </span>
-            <input className="form-control me-1 text-end" style={{ width: '40px', height: '28px' }} id="gasprice" onInput={(e: any) => onGasPriceChange(e.target.value)} />
-            <span>
-                Gwei (
-              <FormattedMessage
-                id="udapp.gweiText"
-                values={{
-                  a: (
-                    <a target="_blank" href="https://ethgasstation.info" rel="noreferrer">
-                        ethgasstation.info
-                    </a>
-                  )
-                }}
-              />
-                )
-            </span>
+            <input className="form-control me-1 text-end" style={{ width: '40px', height: '1.75rem' }} id="gasprice" onInput={(e: any) => onGasPriceChange(e.target.value)} />
+            <span>Gwei</span>
           </div>
         )}
         <div className="mb-3">
@@ -182,7 +167,7 @@ export function MainnetPrompt({ udappDeploy, tx, network, amount, gasEstimation,
           className="form-check-input"
           id="confirmsetting"
           type="checkbox"
-          onChange={(e) => trackMatomoEvent?.({ category: 'udapp', action: 'mainnetConfirmCheckbox', name: e.target.checked ? 'checked' : 'unchecked', isClick: true })}
+          onChange={(e) => {}}
         />
         <label className="ms-1 mt-1 form-check-label" htmlFor="confirmsetting">
           <FormattedMessage id="udapp.mainnetText3" />

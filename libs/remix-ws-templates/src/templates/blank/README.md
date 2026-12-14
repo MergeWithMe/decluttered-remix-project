@@ -36,13 +36,6 @@ No contract files, folders, or sample code are included.
 
 ---
 
-## Useful Resources
-
-- [Remix Web3 Documentation](https://remix-ide.readthedocs.io/)
-- [Solidity Language Documentation](https://docs.soliditylang.org/)
-
----
-
 Happy coding! 🚀 
 
 _Remix Web3 Team_

@@ -28,30 +28,19 @@
       "configurations": {
         "development": {},
         "production": {
-          "fileReplacements": [
-            {
-              "replace": "apps/solhint/src/environments/environment.ts",
-              "with": "apps/solhint/src/environments/environment.prod.ts"
-            }
-          ]
+          "sourceMap": false
         }
-      }
-    },
-    "install": {
-      "executor": "nx:run-commands",
-      "cache": false,
-      "options": {
-        "commands": [
-          "cd apps/solhint && yarn"
-        ],
-        "parallel": false
       }
     },
     "lint": {
       "executor": "@nrwl/linter:eslint",
-      "outputs": ["{options.outputFile}"],
+      "outputs": [
+        "{options.outputFile}"
+      ],
       "options": {
-        "lintFilePatterns": ["apps/solhint/**/*.ts"],
+        "lintFilePatterns": [
+          "apps/solhint/**/*.ts"
+        ],
         "eslintConfig": "apps/solhint/.eslintrc"
       }
     },

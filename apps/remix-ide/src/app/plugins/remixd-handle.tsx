@@ -4,7 +4,6 @@ import { FormattedMessage } from 'react-intl'
 import { WebsocketPlugin } from '@remixproject/engine-web'
 import * as packageJson from '../../../../../package.json'
 // eslint-disable-next-line @nrwl/nx/enforce-module-boundaries
-import { version as remixdVersion } from '../../../../../libs/remixd/package.json'
 import { PluginManager } from '@remixproject/engine'
 import { AppModal, AlertModal, appPlatformTypes } from '@remix-ui/app'
 import { Registry } from '@remix-project/remix-lib'
@@ -20,9 +19,7 @@ const profile = {
   description: 'Using Remixd daemon, allow to access file system',
   kind: 'other',
   version: packageJson.version,
-  repo: 'https://github.com/ethereum/remix-project/tree/master/libs/remixd',
   maintainedBy: 'Remix',
-  documentation: 'https://remix-ide.readthedocs.io/en/latest/remixd.html',
   authorContact: ''
 }
 
@@ -155,71 +152,18 @@ export class RemixdHandle extends WebsocketPlugin {
 }
 
 function remixdDialog() {
-  const commandText = 'remixd'
-  const fullCommandText = 'remixd -s <path-to-the-shared-folder> -u <remix-ide-instance-URL>'
   return (
     <>
-      <div className="">
-        <div className="mb-2 text-break">
-          <FormattedMessage
-            id="remixd.text1"
-            values={{
-              a: (chunks) => (
-                <a target="_blank" href="https://www.npmjs.com/package/@remix-project/remixd">
-                  {chunks}
-                </a>
-              ),
-            }}
-          />
-        </div>
-        <div className="mb-2 text-break">
-          <FormattedMessage
-            id="remixd.text2"
-            values={{
-              a: (chunks) => (
-                <a target="_blank" href="https://remix-ide.readthedocs.io/en/latest/remixd.html">
-                  {chunks}
-                </a>
-              ),
-            }}
-          />
-        </div>
-        <div className="mb-2 text-break">
-          <FormattedMessage id="remixd.text3" />
-          <br />
-          <b>{commandText}</b>
-        </div>
-        <div className="mb-2 text-break">
-          <FormattedMessage id="remixd.text4" />
-        </div>
-        <div className="mb-2 text-break">
-          <FormattedMessage id="remixd.text5" /> <br />
-          <b>{fullCommandText}</b>
-        </div>
-        <div className="mb-2 text-break">
-          <FormattedMessage
-            id="remixd.text6"
-            values={{
-              a: (chunks) => (
-                <a target="_blank" href="https://remix-ide.readthedocs.io/en/latest/remixd.html#ports-usage">
-                  {chunks}
-                </a>
-              ),
-            }}
-          />
-        </div>
-        <div className="mb-2 text-break">
-          <FormattedMessage id="remixd.text7" />
-        </div>
-        <div className="mb-2 text-break">
-          <h6 className="text-danger">
-            <FormattedMessage id="remixd.text8" /> <b>v{remixdVersion}</b>
-            <br></br>
-            <a target="_blank" href="https://remix-ide.readthedocs.io/en/latest/remixd.html#update-to-the-latest-remixd">
-              <FormattedMessage id="remixd.text9" />
-            </a>
-          </h6>
-        </div>
+      <div className="mb-2 text-break">
+        <FormattedMessage id="remixd.text1" />
+      </div>
+      <div className="mb-2 text-break">
+        <FormattedMessage id="remixd.text3" />
+        <br />
+        <b>yarn remixd -s &lt;path-to-the-shared-folder&gt;</b>
+      </div>
+      <div className="mb-2 text-break">
+        <FormattedMessage id="remixd.text7" />
       </div>
     </>
   )

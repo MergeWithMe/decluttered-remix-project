@@ -1,4 +1,3 @@
-import { Engine, Plugin } from "@remixproject/engine"
 import { Dispatch } from 'react'
 import { CompilationResult, CompilationSourceCode } from '@remix-project/remix-solidity'
 import type { ContractData, DeployOption } from "@remix-project/core-plugin"
@@ -9,7 +8,6 @@ import { SolcInput, SolcOutput } from "@openzeppelin/upgrades-core"
 type FilePath = string
 
 export interface DeployAppContextType {
-  isMonad?: boolean
   plugin: DeployPlugin
   widgetState: DeployWidgetState
   dispatch: Dispatch<Actions>
@@ -106,6 +104,7 @@ export type OZDeployMode = {
   upgradeWithProxy: boolean,
   deployArgs?: string
 }
+
 export interface NetworkDeploymentFile {
   id: string,
   network: string,

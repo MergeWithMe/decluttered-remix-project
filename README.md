@@ -1,280 +1,75 @@
-<p align="center">
-  <img src="./apps/remix-ide/src/assets/img/icon.png" alt="Remix Logo" width="200"/>
-</p>
-<h3 align="center">Remix Project</h3>
-    
-<div align="center">
+# Remix Local
 
+A self-contained version of the [Remix IDE](https://github.com/remix-project-org/remix-project) for Solidity. It runs in the browser or as a desktop app and never talks to the internet:
 
-[![CircleCI](https://img.shields.io/circleci/build/github/remix-project-org/remix-project?logo=circleci)](https://circleci.com/gh/remix-project-org/remix-project)
-[![Documentation Status](https://readthedocs.org/projects/remix-ide/badge/?version=latest)](https://remix-ide.readthedocs.io/en/latest/index.html)
-[![contributions welcome](https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat&logo=github)](https://github.com/remix-project-org/remix-project/blob/master/CONTRIBUTING.md)
-[![GitHub contributors](https://img.shields.io/github/contributors/remix-project-org/remix-project?style=flat&logo=github)](https://github.com/remix-project-org/remix-project/graphs/contributors)
-[![Awesome Remix](https://img.shields.io/badge/Awesome--Remix-resources-green?logo=awesomelists)](https://github.com/remix-project-org/awesome-remix)
-[![GitHub](https://img.shields.io/github/license/remix-project-org/remix-project)](https://github.com/remix-project-org/remix-project/blob/master/LICENSE)
-[![Discord](https://img.shields.io/badge/join-discord-brightgreen.svg?style=flat&logo=discord)](https://discord.gg/MzhfCGstNA)
-[![X Follow](https://img.shields.io/twitter/follow/ethereumremix?style=flat&logo=x&color=green)](https://x.com/ethereumremix)
+- No telemetry, no accounts, no cloud storage, no AI, no plugin store, no up- or downloads
+- Solidity compilers and common Solidity packages are bundled
+- It only connects to Ethereum nodes on this computer or in the private network
+- Blocks are only forked from local archive nodes
 
-</div>
+What is in it: editor, Solidity compiler, deploy and run, transaction debugger, unit tests, static analysis (with Solhint and Slither), contract templates and the OpenZeppelin wizard, UML, documentation and flattener, TypeScript and JavaScript scripts, local git, and remixd for folders on disk.
 
-## Remix Project
+## Build and run
 
-**Remix Project** is a rich toolset including Remix Web3, a comprehensive smart contract development tool. The Remix Project also includes Remix Plugin Engine and Remix Libraries which are low-level tools for wider use.  
+Needs Node.js 20 or newer and Yarn 1. Steps 1 and 2 use the internet, everything after them works offline.
 
-## Remix Web3
-**Remix Web3** is used for the entire journey of contract development by users of any knowledge level. It fosters a fast development cycle and has a rich set of plugins with intuitive GUIs. The IDE comes in 2 flavors and a VSCode extension:
+1. `yarn` installs the npm packages.
+2. `yarn vendor:fetch` downloads the compilers and Solidity packages (about 600 MB) into `vendor/` and checks them against the checksums in the repository.
+3. `yarn build:production` builds the IDE into `dist/apps/remix-ide`. It stops if a vendored file is missing or has been changed.
+4. `yarn start` serves it on http://127.0.0.1:8080. Use `--port` for another port.
 
-**Remix Online IDE**, see: [https://app.remix.live](https://app.remix.live)
+`yarn package:desktop` builds the desktop app, on Linux an AppImage that adds itself to the application menu. See [apps/remixdesktop/README.md](apps/remixdesktop/README.md), which also needs `yarn` once in its directory.
 
-:point_right: Supported browsers: Firefox v100.0.1 & Chrome v101.0.4951.64. No support for Remix's use on tablets or smartphones or telephones.
+## Nodes and forks
 
-**Remix Desktop IDE**, see releases: [https://github.com/remix-project-org/remix-desktop/releases](https://github.com/remix-project-org/remix-desktop/releases)
+Allowed are `localhost`, `127.0.0.1`, `::1` and the private ranges 10.x, 172.16-31.x and 192.168.x. Everything else is rejected, including any hostname other than `localhost`, because a name would have to be looked up first.
 
-![Remix screenshot](https://github.com/remix-project-org/remix-project/raw/master/apps/remix-ide/remix-screenshot-400h.png)
+**Web version, node in the LAN:** a browser policy cannot express address ranges, so list these nodes in a file called `local-nodes.json` in this directory and restart `yarn start`. See [local-nodes.example.json](local-nodes.example.json). The desktop app does not need this file.
 
+**Fork a block:** open *Deploy & run transactions*, choose *VM Fork* as the environment, and enter the URL of the node and a block number. The node has to keep the state of that block, so older blocks need an archive node.
 
-## Remix libraries 
-Remix libraries are essential for Remix Web3's native plugins. Read more about libraries [here](libs/README.md)
-
-## Offline Usage
-
-The `gh-pages` branch of [remix-live](https://github.com/remix-project-org/remix-live) always has the latest stable build of Remix. It contains a ZIP file with the entire build. Download it to use offline.
-
-Note: It contains the latest supported version of Solidity available at the time of the packaging. Other compiler versions can be used online only.
-
-
-## Setup
-
-* Install **Yarn** and **Node.js**. See [Guide for NodeJs](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm) and [Yarn install](https://classic.yarnpkg.com/lang/en/docs/install)<br/>
-*Supported versions:*
-```bash
-"engines": {
-    "node": "^20.0.0",
-    "npm": "^6.14.15"
-  }
-```
-* Install [Nx CLI](https://nx.dev/using-nx/nx-cli) globally to enable running **nx executable commands**.
-```bash
-yarn global add nx
-```
-* Clone the GitHub repository (`wget` need to be installed first):
-
-```bash
-git clone https://github.com/remix-project-org/remix-project.git
-```
-* Build and Run `remix-project`:
-
-1. Move to project directory: `cd remix-project`
-2. Install dependencies: `yarn install` or simply run `yarn`
-3. Build Remix libraries: `yarn run build:libs`
-4. Build Remix project: `yarn build`
-5. Build and run project server: `yarn serve`. Optionally, run `yarn serve:hot` to enable hot module to reload for frontend updates.
-
-Open `http://127.0.0.1:8080` in your browser to load Remix Web3 locally.
-
-Go to your `text editor` and start developing. The browser will automatically refresh when files are saved.
-
-## Production Build
-To generate react production builds for remix-project.
-```bash
-yarn run build:production
-```
-Build can be found in `remix-project/dist/apps/remix-ide` directory.
-
-```bash
-yarn run serve:production
-```
-Production build will be served by default to `http://localhost:8080/` or `http://127.0.0.1:8080/`
-
-## Nx Cloud caching
-
-This repo uses Nx Cloud to speed up builds and keep CI deterministic via remote caching.
-
-- Configuration: `nx.json` uses the Nx Cloud runner and reads the token from the `NX_CLOUD_ACCESS_TOKEN` environment variable.
-- CI: CircleCI jobs automatically use `--cloud` when the token is present; for forked PRs (no secrets), they fall back to local-only caching. Build logs are stored under `logs/nx-build.log`.
-- Verifying locally: run the same target twice; the second run should print “Nx read the output from the cache”. Example: `nx run remix-ide:build` and run it again.
-- Insights: View cache analytics and run details at https://nx.app (links appear in Nx output when the token is configured).
-
-## Docker:
-
-Prerequisites: 
-* Docker (https://docs.docker.com/desktop/)
-* Docker Compose (https://docs.docker.com/compose/install/)
-
-### Run with docker
-
-If you want to run the latest changes that are merged into the master branch then run:
+The node has to accept requests from the IDE, for example:
 
 ```
-docker pull remixproject/remix-ide:latest
-docker run -p 8080:80 remixproject/remix-ide:latest
+geth --http --http.corsdomain="http://127.0.0.1:8080"
 ```
 
-If you want to run the latest remix-live release run.
-```
-docker pull remixproject/remix-ide:remix_live
-docker run -p 8080:80 remixproject/remix-ide:remix_live
-```
+## What is bundled
 
-### Run with docker-compose:
+| | |
+| --- | --- |
+| Compilers | Every release since 0.8.0, and the last ones of 0.4, 0.5, 0.6 and 0.7 |
+| Solidity packages | OpenZeppelin (also upgradeable), Uniswap v2 and v3, Solmate, Solady, Chainlink, base64-sol, hardhat/console.sol. Versions are in [vendor/contracts/manifest.json](vendor/contracts/manifest.json) |
 
-To run locally without building you only need docker-compose.yaml file and you can run:
+Imports are resolved from the workspace and from these packages. A version can be part of the import, as in `@openzeppelin/contracts@4.9.6/...`. Anything else has to be copied into the workspace.
 
-```
-docker-compose pull
-docker-compose up -d
-```
+To add new compiler releases, run `yarn vendor:fetch --update` and build again.
 
-Then go to http://localhost:8080 and you can use your Remix instance.
+## How the network is locked
 
-To fetch the docker-compose file without cloning this repo run:
-```
-curl https://raw.githubusercontent.com/remix-project-org/remix-project/master/docker-compose.yaml > docker-compose.yaml
-```
+1. The code that reached out is gone.
+2. Connections to nodes are checked in [libs/remix-lib/src/network-policy.ts](libs/remix-lib/src/network-policy.ts).
+3. The page has a Content Security Policy, so the browser blocks everything but the IDE itself and loopback. `scripts/serve-local.js` adds the nodes of `local-nodes.json`.
+4. [network-guard.js](apps/remix-ide/src/assets/js/network-guard.js) closes what such a policy does not cover.
+5. Scripts run in a sandboxed frame without access to the IDE.
+6. The desktop app also filters every request, socket and name lookup of the Electron process.
 
-### Troubleshooting
+Commands typed into the terminal of the desktop app are not restricted, it is a normal shell.
 
-If you have trouble building the project, make sure that you have the correct version of `node`, `npm` and `nvm`. Also, ensure [Nx CLI](https://nx.dev/using-nx/nx-cli) is installed globally.
+## Folders on disk
 
-Run:
+The desktop app opens folders directly. For the web version run `yarn remixd -s <folder>` and choose *Connect to Localhost* in the workspace menu at the top. Hardhat, Foundry, Truffle and Slither are used if they are installed, they are never downloaded.
 
-```bash
-node --version
-npm --version
-nvm --version
-```
+## Development
 
-In Debian-based OS such as Ubuntu 14.04LTS, you may need to run `apt-get install build-essential`. After installing `build-essential`, run `npm rebuild`.
+| Command | |
+| --- | --- |
+| `yarn serve` | Development server on http://127.0.0.1:8080, `yarn serve:hot` with hot reload |
+| `yarn typecheck` | Type check of all projects, the build does not do it |
+| `yarn test [library ...]` | Unit tests |
+| `yarn test:e2e` | Browser tests of the production build. Needs `npx playwright install chromium` once, or a Chromium given in `CHROMIUM_PATH`. The tests of the desktop app run along if it is built and there is a display |
+| `yarn build:libs` | Builds the libraries on their own, the IDE does not need it |
 
-## Unit Testing
+## License
 
-Run the unit tests using library name like: `nx test <project-name>`
-
-For example, to run unit tests of `remix-analyzer`, use `nx test remix-analyzer`
-
-## Browser Testing
-
-To run the tests via Nightwatch:
-
- - Install webdrivers for the first time: `yarn install_webdriver`
- - Build & Serve Remix: `yarn serve`
-
-        
-**NOTE:**
-
-- **The `ballot` tests suite** requires running `ganache` locally.
-
-- **The `remixd` tests suite** requires running `remixd` locally.
-
-- **The `gist` tests suite** requires specifying a GitHub access token in **.env file**. 
-```
-    gist_token = <token> // token should have permission to create a gist
-```
-
-There is a script to allow selecting the browser and a specific test to run:
-
-```
-yarn run select_test
-```
-
-You need to have 
-
-- selenium running 
-
-- the IDE running
-
-- optionally have remixd or ganache running
-
-### Splitting tests with groups
-
-Groups can be used to group tests in a test file together. The advantage is you can avoid running long test files when you want to focus on a specific set of tests within a test file.
-
-These groups only apply to the test file, not across all test files. So for example group1 in the ballot is not related to a group1 in another test file.
-
-Running a group only runs the tests marked as belonging to the group + all the tests in the test file that do not have a group tag. This way you can have tests that run for all groups, for example, to perform common actions.
-
-There is no need to number the groups in a certain order. The number of the group is arbitrary.
-
-A test can have multiple group tags, this means that this test will run in different groups.
-
-You should write your tests so they can be executed in groups and not depend on other groups.
-
-To do this you need to:
-
-- Add a group to tag to a test, they are formatted as #group followed by a number: so it becomes #group1, #group220, #group4. Any number will do. You don't have to do it in a specific order. 
-
-```
-  'Should generate test file #group1': function (browser: NightwatchBrowser) {
-    browser.waitForElementPresent('*[data-id="verticalIconsKindfilePanel"]')
-```
-
-- add '@disabled': true to the test file you want to split:
-
-```
-module.exports = {
-  '@disabled': true,
-  before: function (browser: NightwatchBrowser, done: VoidFunction) {
-    init(browser, done) // , 'http://localhost:8080', false)
-  },
-```
-- change package JSON to locally run all group tests (point to appropriate config file depending on environment):
-
-```
-    "nightwatch_local_debugger": "yarn run build:e2e && nightwatch --config dist/apps/remix-ide-e2e/nightwatch-chrome.js dist/apps/remix-ide-e2e/src/tests/debugger_*.spec.js --env=chrome",
-```
-
-- run the build script to build the test files if you want to run the locally
-
-```
-yarn run build:e2e
-```
-
-### Locally testing group tests
-
-You can tag any test with a group name, for example, #group10 and easily run the test locally.
-
-- make sure you have nx installed globally
-- group tests are run like any other test, just specify the correct group number
-
-#### method 1
-
-This script will give you an options menu, just select the test you want
-```
-yarn run select_test
-```
-
-### Run the same (flaky) test across all instances in CircleCI
-
-In CircleCI all tests are divided across instances to run in parallel. 
-You can also run 1 or more tests simultaneously across all instances.
-This way the pipeline can easily be restarted to check if a test is flaky.
-
-For example:
-
-```
-  'Static Analysis run with remixd #group3 #flaky': function (browser) {
-```
-
-Now, the group3 of this test will be executed in firefox and chrome 80 times.
-If you mark more groups in other tests they will also be executed. 
-
-**CONFIGURATION**
-
-It's important to set a parameter in the .circleci/config.yml, set it to false then the normal tests will run.
-Set it to true to run only tests marked with flaky.
-```
-parameters:
-  run_flaky_tests:
-    type: boolean
-    default: true
-```
-
-## Important Links
-
-- Official website: https://remix.live
-- Official documentation: https://remix-ide.readthedocs.io/en/latest/
-- Curated list of Remix resources: https://github.com/remix-project-org/awesome-remix
-- Substack: https://ethereumremix.substack.com
-- Linkedin: https://www.linkedin.com/company/ethereum-remix
-- X: https://x.com/ethereumremix
-- Join our Discord: https://discord.gg/MzhfCGstNA
+MIT, see [LICENSE](LICENSE). Based on the Remix Project by the Remix Team.

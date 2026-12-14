@@ -1,7 +1,7 @@
-import { faBan, faCaretDown, faCaretRight, faCircleCheck, faCircleInfo, faInfo, faTrash, faTriangleExclamation, faWarning } from "@fortawesome/free-solid-svg-icons";
+import { faBan, faCaretDown, faCaretRight, faCircleCheck, faCircleInfo, faTriangleExclamation, faWarning } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import React, { useContext, useEffect, useState } from "react";
-import { gitActionsContext, pluginActionsContext } from "../../state/context";
+import { gitActionsContext } from "../../state/context";
 import { gitPluginContext } from "../gitui";
 import { FormattedMessage } from "react-intl";
 

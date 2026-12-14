@@ -3,15 +3,12 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { EnvAppContext } from '../contexts'
 import { resetVmState } from '../actions'
 import { Spinner } from 'react-bootstrap'
-import { TrackingContext } from '@remix-ide/tracking'
 
 export function ResetUI() {
   const { plugin, widgetState, dispatch, themeQuality } = useContext(EnvAppContext)
-  const { trackMatomoEvent } = useContext(TrackingContext)
   const intl = useIntl()
 
   const handleSubmit = async () => {
-    trackMatomoEvent?.({ category: 'udapp', action: 'resetConfirm', name: 'confirmed', isClick: true })
     dispatch({ type: 'REQUEST_FORK', payload: undefined })
     try {
       await resetVmState(plugin, widgetState, dispatch)
@@ -31,7 +28,6 @@ export function ResetUI() {
         <button
           className="btn btn-sm"
           onClick={() => {
-            trackMatomoEvent?.({ category: 'udapp', action: 'resetDialogClose', name: 'close_button', isClick: true })
             dispatch({ type: 'HIDE_RESET_UI', payload: undefined })
           }}
           style={{
@@ -58,7 +54,6 @@ export function ResetUI() {
           <button
             className="btn btn-sm btn-secondary flex-fill"
             onClick={() => {
-              trackMatomoEvent?.({ category: 'udapp', action: 'resetCancel', name: 'cancelled', isClick: true })
               dispatch({ type: 'HIDE_RESET_UI', payload: undefined })
             }}
             disabled={widgetState.fork.isRequesting}

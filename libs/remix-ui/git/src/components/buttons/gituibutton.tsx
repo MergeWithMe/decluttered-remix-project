@@ -1,4 +1,4 @@
-import React, { useContext, forwardRef } from 'react'
+import React, { forwardRef } from 'react'
 import { gitPluginContext } from '../gitui'
 import { CustomTooltip } from '@remix-ui/helper';
 

@@ -1,7 +1,6 @@
 import React from 'react'
 import { ViewPlugin } from '@remixproject/engine-web'
 import { PluginViewWrapper } from '@remix-ui/helper'
-import { trackMatomoEvent } from '@remix-api'
 import { RemixAppManager } from '../../remixAppManager'
 import { RemixUiCompileDetails } from '@remix-ui/solidity-compile-details'
 
@@ -34,7 +33,6 @@ export class CompilationDetailsPlugin extends ViewPlugin {
   }
 
   async onActivation() {
-    trackMatomoEvent(this, { category: 'plugin', action: 'activated', name: 'compilationDetails', isClick: true })
   }
 
   onDeactivation(): void {

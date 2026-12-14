@@ -11,7 +11,6 @@ interface RemixUIGridCellProps {
   pinStateCallback?: any
   logo?: string
   logos?: string[]
-  logoURL?: string
   title?: string
   titleTooltip?: string
   hideTitle?: boolean
@@ -81,13 +80,7 @@ export const RemixUIGridCell = (props: RemixUIGridCellProps) => {
           <div className={ `${pinned ? "" : "border-light "}` + "d-flex mx-0 p-2 bg-light border border-secondary remixui_grid_cell_container " + props.classList || ''} data-id={"remixUIGS" + props.title}>
             <div className="d-flex remixui_grid_cell w-100 space-between justify-content-between flex-column">
               { !props.hideTitle && <div className='d-flex flex-row pb-1 my-1 align-items-end' style={{ minWidth: '8rem', height: '1rem' }}>
-                { props.logo ? props.logoURL !== '' ?
-                  <a href={props.logoURL} target="__blank">
-                    <img className='remixui_grid_view_logo me-1' src={props.logo} style={{ width: '1rem', height: '1rem' }}/>
-                  </a> :
-                  <img className='remixui_grid_view_logo me-1' src={props.logo} style={{ width: '1rem', height: '1rem' }}/> :
-                  <></>
-                }
+                { props.logo && <img className='remixui_grid_view_logo me-1' src={props.logo} style={{ width: '1rem', height: '1rem' }}/>}
                 { props.logos && props.logos.map((logo, index) => <img key={index} className='remixui_grid_view_logo me-1' src={logo} style={{ width: '1rem', height: '1rem' }}/>)}
                 { props.title &&
                   <CustomTooltip
@@ -97,7 +90,7 @@ export const RemixUIGridCell = (props: RemixUIGridCellProps) => {
                   >
                     <label
                       className='m-0 p-0 text-uppercase align-items-left fw-bold text-truncate overflow-hidden whitespace-nowrap'
-                      style={{ fontSize: '11px', lineHeight: '12px' }}
+                      style={{ fontSize: '0.75rem', lineHeight: '0.75rem' }}
                     >{ props.title }
                     </label>
                   </CustomTooltip>

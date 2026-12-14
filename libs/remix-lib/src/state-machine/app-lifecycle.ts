@@ -21,19 +21,17 @@ const CORE_PLUGINS = ['txRunner', 'layout', 'notification', 'editor']
 const SERVICE_PLUGINS = [
   'permissionhandler', 'theme', 'locale', 'fileManager',
   'compilerMetadata', 'compilerArtefacts', 'network', 'web3Provider',
-  'offsetToLineColumnConverter', 'matomo', 'indexedDbCache'
+  'offsetToLineColumnConverter', 'indexedDbCache'
 ]
 
 const UI_PLUGINS = [
   'mainPanel', 'menuicons', 'tabs', 'topbar', 'statusBar',
-  'bottomBar', 'sidePanel', 'rightSidePanel', 'popupPanel',
-  'overlay', 'home', 'settings'
+  'bottomBar', 'sidePanel', 'rightSidePanel', 'home', 'settings'
 ]
 
 const TOOL_PLUGINS = [
-  'hiddenPanel', 'pluginManager', 'codeParser', 'codeFormatter',
-  'terminal', 'blockchain', 'fetchAndCompile', 'solidity',
-  'filePanel', 'remixAI'
+  'hiddenPanel', 'codeParser', 'codeFormatter',
+  'terminal', 'blockchain', 'solidity', 'filePanel'
 ]
 
 function hasAllPlugins(activated: Set<string>, required: string[]): boolean {

@@ -5,7 +5,7 @@ import { AlertModal, AppModal, ActionNotification } from '../interface'
 import { modalReducer } from '../reducer/modals'
 import { ModalInitialState } from '../state/modals'
 import { ModalTypes } from '../types'
-import { AppContext, dispatchModalContext, modalContext, platformContext, onLineContext } from './context'
+import { AppContext, dispatchModalContext, modalContext, platformContext } from './context'
 declare global {
   interface Window {
     _intl: IntlShape

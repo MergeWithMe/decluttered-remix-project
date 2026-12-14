@@ -1,103 +1,77 @@
-import { Engine, PluginManager } from '@remixproject/engine';
-import { ipcMain } from 'electron';
-import { FSPlugin } from './plugins/fsPlugin';
-import { app } from 'electron';
-import { XtermPlugin } from './plugins/xtermPlugin';
-import git from 'isomorphic-git'
-import { IsoGitPlugin } from './plugins/isoGitPlugin';
-import { ConfigPlugin } from './plugins/configPlugin';
-import { TemplatesPlugin } from './plugins/templates';
-import { RipgrepPlugin } from './plugins/ripgrepPlugin';
-import { CompilerLoaderPlugin } from './plugins/compilerLoader';
-import { SlitherPlugin } from './plugins/slitherPlugin';
-import { AppUpdaterPlugin } from './plugins/appUpdater';
-import { FoundryPlugin } from './plugins/foundryPlugin';
-import { HardhatPlugin } from './plugins/hardhatPlugin';
-import { CircomElectronPlugin } from './plugins/circomElectronBasePlugin';
-import { isE2E } from './main';
-import { DesktopHostPlugin } from './plugins/desktopHost';
-import { GitHubAuthHandler } from './plugins/githubAuthHandler';
-import { DesktopAuthHandler } from './plugins/desktopAuthHandler';
-import { DesktopBillingHandler } from './plugins/desktopBillingHandler';
+import { Engine, PluginManager } from '@remixproject/engine'
+import { app, ipcMain } from 'electron'
+import { exposedPlugins } from './lib/pluginNames'
+import { FSPlugin } from './plugins/fsPlugin'
+import { XtermPlugin } from './plugins/xtermPlugin'
+import { IsoGitPlugin } from './plugins/isoGitPlugin'
+import { ConfigPlugin } from './plugins/configPlugin'
+import { TemplatesPlugin } from './plugins/templates'
+import { RipgrepPlugin } from './plugins/ripgrepPlugin'
+import { SlitherPlugin } from './plugins/slitherPlugin'
+import { FoundryPlugin } from './plugins/foundryPlugin'
+import { HardhatPlugin } from './plugins/hardhatPlugin'
 
 const engine = new Engine()
 const appManager = new PluginManager()
 const fsPlugin = new FSPlugin()
 const xtermPlugin = new XtermPlugin()
-const isoGitPlugin = new IsoGitPlugin()
-const configPlugin = new ConfigPlugin()
 const templatesPlugin = new TemplatesPlugin()
-const ripgrepPlugin = new RipgrepPlugin()
-const compilerLoaderPlugin = new CompilerLoaderPlugin()
-const slitherPlugin = new SlitherPlugin()
-const appUpdaterPlugin = new AppUpdaterPlugin()
-const foundryPlugin = new FoundryPlugin()
-const hardhatPlugin = new HardhatPlugin()
-const circomPlugin = new CircomElectronPlugin()
-const desktopHostPlugin = new DesktopHostPlugin()
-export const githubAuthHandlerPlugin  = new GitHubAuthHandler()
-export const desktopAuthHandlerPlugin = new DesktopAuthHandler()
-export const desktopBillingHandlerPlugin = new DesktopBillingHandler()
+const windowPlugins = [
+  fsPlugin,
+  xtermPlugin,
+  templatesPlugin,
+  new IsoGitPlugin(),
+  new ConfigPlugin(),
+  new RipgrepPlugin(),
+  new SlitherPlugin(),
+  new FoundryPlugin(),
+  new HardhatPlugin()
+]
 
 engine.register(appManager)
-engine.register(fsPlugin)
-engine.register(xtermPlugin)
-engine.register(isoGitPlugin)
-engine.register(configPlugin)
-engine.register(templatesPlugin)
-engine.register(ripgrepPlugin)
-engine.register(compilerLoaderPlugin)
-engine.register(slitherPlugin)
-engine.register(foundryPlugin)
-engine.register(appUpdaterPlugin)
-engine.register(hardhatPlugin)
-engine.register(circomPlugin)
-engine.register(desktopHostPlugin)
-engine.register(githubAuthHandlerPlugin)
-engine.register(desktopAuthHandlerPlugin)
-engine.register(desktopBillingHandlerPlugin)
+engine.register(windowPlugins)
+
+// A reloaded page starts over with a new plugin engine, the clients of the previous page would
+// never hear from it. They have to go, so that the page gets new ones.
+const dropClients = (webContentsId: number) => {
+  for (const plugin of windowPlugins) {
+    ipcMain.removeAllListeners(`${plugin.profile.name}:on:${webContentsId}`)
+    plugin.closeClient(webContentsId).catch(console.error)
+  }
+}
+
+app.on('web-contents-created', (_event, contents) => {
+  const { id } = contents
+  contents.on('did-navigate', () => dropClients(id))
+  contents.on('destroyed', () => dropClients(id))
+})
 
 appManager.activatePlugin('electronconfig')
 appManager.activatePlugin('fs')
 
 ipcMain.handle('manager:activatePlugin', async (event, plugin) => {
+  if (!exposedPlugins.includes(plugin)) throw new Error(`Unknown plugin ${plugin}`)
   return await appManager.call(plugin, 'createClient', event.sender.id)
 })
 
-ipcMain.on('fs:openFolder', async (event, path?) => {
-  fsPlugin.openFolder(event, path)
-})
-
-ipcMain.handle('fs:openFolder', async (event, webContentsId, path?) => {
-  if(!isE2E) return
-  console.log('openFolder', webContentsId, path)
-  fsPlugin.openFolder(webContentsId, path)
-})
-
-ipcMain.handle('fs:openFolderInSameWindow', async (event, webContentsId, path?) => {
-  if(!isE2E) return
-  console.log('openFolderInSameWindow', webContentsId, path)
-  fsPlugin.openFolderInSameWindow(webContentsId, path)
-})
-
-
-ipcMain.on('terminal:new', async (event) => {
-  xtermPlugin.new(event)
-})
-
-ipcMain.on('template:open', async (event) => {
-  templatesPlugin.openTemplate(event)
-})
-
-ipcMain.on('git:startclone', async (event) => {
-  isoGitPlugin.startClone(event)
-})
-
-ipcMain.handle('getWebContentsID', (event, message) => {
+ipcMain.handle('getWebContentsID', (event) => {
   return event.sender.id
 })
 
-app.on('before-quit', async (event) => {
+// emitted by the application menu, see menus/commands.ts
+ipcMain.on('fs:openFolder', async (webContentsId) => {
+  fsPlugin.openFolder(webContentsId)
+})
+
+ipcMain.on('terminal:new', async (webContentsId) => {
+  xtermPlugin.new(webContentsId)
+})
+
+ipcMain.on('template:open', async (webContentsId) => {
+  templatesPlugin.openTemplate(webContentsId)
+})
+
+app.on('before-quit', async () => {
   await appManager.call('fs', 'removeCloseListener')
   await appManager.call('fs', 'closeWatch')
   await appManager.call('xterm', 'closeTerminals')

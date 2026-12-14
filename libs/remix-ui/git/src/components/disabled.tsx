@@ -1,8 +1,7 @@
 import { appPlatformTypes, platformContext } from '@remix-ui/app'
-import React, { useEffect, useState, useContext } from 'react'
-import { FormattedMessage } from "react-intl"
-import { pluginActionsContext } from '../state/context'
-import { openCloneDialog, openFolderInSameWindow } from '../lib/pluginActions'
+import React, { useContext } from 'react'
+import { FormattedMessage } from 'react-intl'
+import { openFolderInSameWindow } from '../lib/pluginActions'
 
 export const Disabled = () => {
   const platform = useContext(platformContext)
@@ -11,16 +10,11 @@ export const Disabled = () => {
     await openFolderInSameWindow(path)
   }
 
-  const clone = async () => {
-    openCloneDialog()
-  }
-
   return (
     (platform === appPlatformTypes.desktop) ?
       <div className='p-1'>
         <div><FormattedMessage id="gitui.openFolderMessage"/></div>
         <div data-id="openFolderButtonInDisabled" onClick={async () => { await openFolderElectron(null) }} className='btn btn-primary w-100 my-1'><FormattedMessage id="electron.openFolder" /></div>
-        <div data-id="cloneButton" onClick={async () => { await clone() }} className='btn btn-primary w-100'><FormattedMessage id="electron.gitClone" /></div>
       </div>
       :
       <div data-id='disabled' className='text-sm w-100 alert alert-warning'>

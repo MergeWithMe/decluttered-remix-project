@@ -3,8 +3,6 @@ import { EventEmitter } from 'events'
 import { QueryParams } from '@remix-project/remix-lib'
 import * as packageJson from '../../../../../package.json'
 import { Registry } from '@remix-project/remix-lib'
-import { trackMatomoEvent } from '@remix-api'
-import isElectron from 'is-electron'
 
 interface Theme {
   name: string;
@@ -52,14 +50,9 @@ export class ThemeModule extends Plugin {
       this.themes[theme.name.toLocaleLowerCase()] = {
         ...theme,
         quality: theme.quality as 'dark' | 'light',
-        url: isElectron()
-          ? theme.url
-          : window.location.pathname.startsWith('/auth')
-            ? window.location.origin + '/' + theme.url
-            : window.location.origin + (window.location.pathname.startsWith('/address/') || window.location.pathname.endsWith('.sol') ? '/' : window.location.pathname) + theme.url
+        url: new URL(theme.url, document.baseURI).href
       } as Theme
     })
-    // Tracking now handled via plugin API
     let queryTheme = (new QueryParams()).get()['theme'] as string
     queryTheme = queryTheme && queryTheme.toLocaleLowerCase()
     queryTheme = this.themes[queryTheme] ? queryTheme : null
@@ -75,10 +68,6 @@ export class ThemeModule extends Plugin {
    * @return {{ name: string, quality: string, url: string }} - The active theme
   */
   currentTheme(): Theme {
-    if (isElectron()) {
-      const theme = 'https://app.remix.live/' + this.themes[this.active].url.replace(/\\/g, '/').replace(/\/\//g, '/').replace(/\/$/g, '')
-      return { ...this.themes[this.active], url: theme }
-    }
     return this.themes[this.active]
   }
 
@@ -121,7 +110,6 @@ export class ThemeModule extends Plugin {
         })
         document.head.insertBefore(theme, document.head.firstChild)
       }
-      //if (callback) callback()
     }
   }
 
@@ -136,7 +124,6 @@ export class ThemeModule extends Plugin {
     }
     const next = themeName || this.active // Name
     if (next === this.active) return // --> exit out of this method
-    trackMatomoEvent(this, { category: 'theme', action: 'switchThemeTo', name: next, isClick: true })
     const nextTheme = this.themes[next] // Theme
     if (!this.forced) this._deps.config.set('settings/theme', next)
     document.getElementById('theme-link') ? document.getElementById('theme-link').remove() : null
@@ -153,16 +140,9 @@ export class ThemeModule extends Plugin {
     document.documentElement.style.setProperty('--theme', nextTheme.quality)
     if (themeName) this.active = themeName
     // TODO: Only keep `this.emit` (issue#2210)
-    if (isElectron()) {
-      const theme = 'https://app.remix.live/' + nextTheme.url.replace(/\\/g, '/').replace(/\/\//g, '/').replace(/\/$/g, '')
-      this.emit('themeChanged', { ...nextTheme, url: theme })
-      this.events.emit('themeChanged', { ...nextTheme, url: theme })
-      window.dispatchEvent(new CustomEvent('ideThemeChanged', { detail: { ...nextTheme, url: theme } }))
-    } else {
-      this.emit('themeChanged', nextTheme)
-      this.events.emit('themeChanged', nextTheme)
-      window.dispatchEvent(new CustomEvent('ideThemeChanged', { detail: { ...nextTheme, url: theme } }))
-    }
+    this.emit('themeChanged', nextTheme)
+    this.events.emit('themeChanged', nextTheme)
+    window.dispatchEvent(new CustomEvent('ideThemeChanged', { detail: nextTheme }))
   }
 
   /**

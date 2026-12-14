@@ -11,7 +11,7 @@ export function PassphraseCreationPrompt ({ udappEnv }: { udappEnv: EnvironmentP
   const handlePassphrase = (e) => {
     setPassphrase(e.target.value)
     if (matchPassphrase && e.target.value === matchPassphrase) {
-      udappEnv.setMatchPassphrase(passphrase)
+      udappEnv.setMatchPassphrase(e.target.value)
     } else {
       udappEnv.setMatchPassphrase(null)
     }
@@ -20,7 +20,7 @@ export function PassphraseCreationPrompt ({ udappEnv }: { udappEnv: EnvironmentP
   const handleMatchPassphrase = (e) => {
     setMatchPassphrase(e.target.value)
     if (passphrase && e.target.value === passphrase) {
-      udappEnv.setMatchPassphrase(matchPassphrase)
+      udappEnv.setMatchPassphrase(e.target.value)
     } else {
       udappEnv.setMatchPassphrase(null)
     }

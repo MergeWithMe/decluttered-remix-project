@@ -3,12 +3,9 @@ import { TemplateExplorer } from './template-explorer'
 import { TopCards } from './topCards'
 import { TemplateExplorerContext } from '../../context/template-explorer-context'
 import { NotFound } from './notfound'
-import { MatomoCategories } from '@remix-api'
 
 export function TemplateExplorerBody() {
-  const { selectedTag, allTags, handleTagClick, clearFilter, dedupedTemplates, state, trackMatomoEvent } = useContext(TemplateExplorerContext)
-
-  const filterTheseTags = tag => tag !== 'Circom' && tag !== 'All' && tag !== 'Noir' && tag !== 'AI'
+  const { selectedTag, allTags, handleTagClick, clearFilter, dedupedTemplates, state } = useContext(TemplateExplorerContext)
 
   return (
     <section className="tem-body">
@@ -31,21 +28,19 @@ export function TemplateExplorerBody() {
                 className={`template-tag ${!selectedTag ? 'template-tag--active' : ''}`}
                 onClick={() => {
                   clearFilter()
-                  trackMatomoEvent({ category: MatomoCategories.TEMPLATE_EXPLORER_MODAL, action: 'clearFilterButtonClick', isClick: true })
                 }}
               >
                 All
               </span>
-              {allTags?.filter(filterTheseTags)?.reverse()?.map((tag: any) => (
+              {[...allTags].reverse().map((tag) => (
                 <span
-                  key={tag as any}
+                  key={tag}
                   className={`template-tag ${selectedTag === tag ? 'template-tag--active' : ''}`}
                   onClick={() => {
-                    handleTagClick(tag as any)
-                    trackMatomoEvent({ category: MatomoCategories.TEMPLATE_EXPLORER_MODAL, action: 'tagSelected', name: tag, isClick: true })
+                    handleTagClick(tag)
                   }}
                 >
-                  {tag as any}
+                  {tag}
                 </span>
               ))}
             </div>

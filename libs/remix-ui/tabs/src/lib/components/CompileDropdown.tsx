@@ -1,24 +1,15 @@
-import React, { useState, useEffect, useContext } from 'react'
+import React, { useState } from 'react'
 import DropdownMenu, { MenuItem } from './DropdownMenu'
-import { AppModal } from '@remix-ui/app'
-import { FormattedMessage } from 'react-intl'
-import { handleSolidityScan } from '@remix-ui/helper'
-import { TrackingContext } from '@remix-ide/tracking'
-
-import { ArrowRightBig, IpfsLogo, SwarmLogo, SettingsLogo, SolidityScanLogo, AnalysisLogo, TsLogo } from '@remix-ui/tabs'
+import { ArrowRightBig, SettingsLogo, TsLogo } from '@remix-ui/tabs'
 
 interface CompileDropdownProps {
   tabPath?: string
   plugin?: any
   disabled?: boolean
-  compiledFileName?: string
-  onOpen?: () => void
-  onRequestCompileAndPublish?: (type: string) => void
   setCompileState: (state: 'idle' | 'compiling' | 'compiled') => void
 }
 
-export const CompileDropdown: React.FC<CompileDropdownProps> = ({ tabPath, plugin, disabled, onOpen, onRequestCompileAndPublish, compiledFileName, setCompileState }) => {
-  const { trackMatomoEvent } = useContext(TrackingContext)
+export const CompileDropdown: React.FC<CompileDropdownProps> = ({ tabPath, plugin, disabled, setCompileState }) => {
   const [scriptFiles, setScriptFiles] = useState<string[]>([])
 
   const compileThen = async (nextAction: () => void, actionName: string) => {
@@ -137,12 +128,6 @@ export const CompileDropdown: React.FC<CompileDropdownProps> = ({ tabPath, plugi
   }
 
   const runRemixAnalysis = async () => {
-    trackMatomoEvent?.({
-      category: 'solidityCompiler',
-      action: 'staticAnalysis',
-      name: 'initiate',
-      isClick: true
-    })
     await compileThen(async () => {
       const isStaticAnalyzersActive = await plugin.call('manager', 'isActive', 'solidityStaticAnalysis')
       if (!isStaticAnalyzersActive) {
@@ -154,11 +139,6 @@ export const CompileDropdown: React.FC<CompileDropdownProps> = ({ tabPath, plugi
   }
 
   const openConfiguration = async () => {
-    trackMatomoEvent?.({
-      category: 'solidityCompiler',
-      action: 'initiate',
-      isClick: true
-    })
     const isSolidityCompilerActive = await plugin.call('manager', 'isActive', 'solidity')
     if (!isSolidityCompilerActive) {
       await plugin.call('manager', 'activatePlugin', 'solidity')
@@ -187,34 +167,22 @@ export const CompileDropdown: React.FC<CompileDropdownProps> = ({ tabPath, plugi
       ]
     },
     {
-      label: 'Compile and publish',
-      icon: <ArrowRightBig />,
-      dataId: 'compile-publish-menu-item',
-      submenu: [
-        { label: 'Publish on IPFS', icon: <IpfsLogo />, onClick: () => onRequestCompileAndPublish('ipfs'), dataId: 'publish-ipfs-submenu-item' },
-        { label: 'Publish on Swarm', icon: <SwarmLogo />, onClick: () => onRequestCompileAndPublish('swarm'), dataId: 'publish-swarm-submenu-item' }
-      ]
-    },
-    {
       label: 'Open compiler configuration',
       icon: <SettingsLogo />,
       onClick: openConfiguration,
       borderTop: true,
-      dataId: 'publish-swarm-submenu-item'
+      dataId: 'open-compiler-configuration-menu-item'
     }
   ]
 
   return (
-    <>
-      <DropdownMenu
-        items={items}
-        disabled={disabled}
-        onOpen={() => { fetchScripts(); onOpen?.() }}
-        triggerDataId="compile-dropdown-trigger"
-        panelDataId="compile-dropdown-panel"
-      />
-    </>
-
+    <DropdownMenu
+      items={items}
+      disabled={disabled}
+      onOpen={fetchScripts}
+      triggerDataId="compile-dropdown-trigger"
+      panelDataId="compile-dropdown-panel"
+    />
   )
 }
 

@@ -38,7 +38,6 @@ contract CounterV1 is Initializable, UUPSUpgradeable, OwnableUpgradeable {
 
     function initialize(address owner) external initializer {
         __Ownable_init(owner);
-        __UUPSUpgradeable_init();
     }
 
     function increment() external {
@@ -66,7 +65,6 @@ contract CounterV2 is Initializable, UUPSUpgradeable, OwnableUpgradeable {
 
     function initialize(address owner) external initializer {
         __Ownable_init(owner);
-        __UUPSUpgradeable_init();
     }
 
     function increment() external {

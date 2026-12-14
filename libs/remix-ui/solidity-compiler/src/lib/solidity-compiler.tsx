@@ -4,13 +4,10 @@ import { CompilerContainer } from './compiler-container' // eslint-disable-line
 import { ContractSelection } from './contract-selection' // eslint-disable-line
 import { Toaster } from '@remix-ui/toaster' // eslint-disable-line
 import { ModalDialog } from '@remix-ui/modal-dialog' // eslint-disable-line
-import { baseURLBin, baseURLWasm, pathToURL } from '@remix-project/remix-solidity'
 import * as packageJson from '../../../../../package.json'
 import './css/style.css'
-import { iSolJsonBinData, iSolJsonBinDataBuild } from '@remix-project/remix-lib'
+import { iSolJsonBinData } from '@remix-project/remix-lib'
 import { appPlatformTypes, platformContext } from '@remix-ui/app'
-import { TrackingContext } from '@remix-ide/tracking'
-import { CompilerContainerEvent } from '@remix-api'
 import { CompileResults } from './components/compile-results'
 
 const oldConfigPath = 'compiler_config.json'
@@ -54,7 +51,6 @@ export const SolidityCompiler = (props: SolidityCompilerProps) => {
   const [badgeStatus, setBadgeStatus] = useState<Record<string, { key: string | number; title?: string; type?: string }>>({})
   const [contractsFile, setContractsFile] = useState<ContractsFile>({})
   const platform = useContext(platformContext)
-  const { trackMatomoEvent } = useContext(TrackingContext)
   const [themeQuality, setThemeQuality] = useState<'dark' | 'light'>('dark')
 
   useEffect(() => {
@@ -66,7 +62,6 @@ export const SolidityCompiler = (props: SolidityCompilerProps) => {
   }
 
   const handleHideWarningsChange = (checked: boolean) => {
-    trackMatomoEvent?.<CompilerContainerEvent>({ category: 'compilerContainer', action: 'hideWarnings', name: checked ? 'enabled' : 'disabled', isClick: false })
     api.setAppParameter('hideWarnings', checked)
     setHideWarnings(checked)
   }
@@ -191,42 +186,6 @@ export const SolidityCompiler = (props: SolidityCompilerProps) => {
   }
 
   const setSolJsonBinData = (data: iSolJsonBinData) => {
-    const builtin: iSolJsonBinDataBuild =
-    {
-      path: 'builtin',
-      longVersion: 'latest local version - ' + state.defaultVersion,
-      binURL: '',
-      wasmURL: '',
-      isDownloaded: true,
-      version: 'builtin',
-      build: '',
-      prerelease: ''
-    }
-    const binVersions = [...data.binList]
-    const selectorList = binVersions
-
-    const wasmVersions = data.wasmList
-
-    // Runtime configuration for E2E tests (injected via post-build script)
-    // Falls back to default URLs for production builds
-    const runtimeConfig = typeof window !== 'undefined' ? (window as any)['__REMIX_COMPILER_URLS__'] : undefined
-
-    selectorList.forEach((compiler, index) => {
-      const wasmIndex = wasmVersions.findIndex((wasmCompiler) => {
-        return wasmCompiler.longVersion === compiler.longVersion
-      })
-      if (wasmIndex !== -1) {
-        const URLWasm: string = runtimeConfig?.wasmURL || wasmVersions[wasmIndex].wasmURL || data.baseURLWasm
-        selectorList[index] = wasmVersions[wasmIndex]
-        pathToURL[compiler.path] = URLWasm
-      } else {
-        const URLBin: string = runtimeConfig?.binURL || compiler.binURL || data.baseURLBin
-        pathToURL[compiler.path] = URLBin
-      }
-    })
-    data.selectorList = selectorList
-    data.selectorList.reverse()
-    data.selectorList.unshift(builtin)
     setState((prevState) => {
       return { ...prevState, solJsonBinData: data }
     })
@@ -284,12 +243,6 @@ export const SolidityCompiler = (props: SolidityCompilerProps) => {
         The compiler might be in a non-sane state, please be careful and do not use further compilation data to deploy to mainnet. It is heavily recommended to use another browser
         not affected by this issue (Firefox is known to not be affected).
       </b>
-      <br />
-      Please join{' '}
-      <a href="https://gitter.im/ethereum/remix" target="blank">
-        remix gitter channel
-      </a>{' '}
-      for more information.
     </div>
   )
 
@@ -298,8 +251,8 @@ export const SolidityCompiler = (props: SolidityCompilerProps) => {
     if (currentError && currentError.mode === 'panic') modal('Error', panicMessage(currentError.formattedMessage), 'Close', null, false)
   }, [currentError])
 
-  // "soljson-v0.8.30+commit.73712a01.js" -> "0.8.30"; builtin is the bundled default version
-  const solcVersion = ((currentVersion === 'builtin' ? state.defaultVersion : currentVersion) || '').replace(/^soljson-v/, '').split('+')[0]
+  // "soljson-v0.8.30+commit.73712a01.js" -> "0.8.30"
+  const solcVersion = (currentVersion || '').replace(/^soljson-v/, '').split('+')[0]
 
   useEffect(() => {
     if (!state.solJsonBinData && api.solJsonBinData){
@@ -328,7 +281,7 @@ export const SolidityCompiler = (props: SolidityCompilerProps) => {
           solJsonBinData={state.solJsonBinData}
           setCompileErrors={setCompileErrors}
           setBadgeStatus={setBadgeStatus}
-          renderResults={({ compiling, via, footer }) => (
+          renderResults={({ compiling, via }) => (
             <CompileResults
               api={api}
               result={compileErrors && compileErrors[currentFile]}
@@ -339,7 +292,6 @@ export const SolidityCompiler = (props: SolidityCompilerProps) => {
               via={via}
               hideWarnings={hideWarnings}
               onHideWarningsChange={handleHideWarningsChange}
-              footer={footer}
             />
           )}
         />

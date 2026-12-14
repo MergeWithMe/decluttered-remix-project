@@ -9,15 +9,13 @@ const profile = {
   name: 'udappDeploy',
   displayName: 'Udapp Deploy',
   description: 'Handles contract deployment UI and state',
-  methods: ['getUI', 'getGasLimit', 'getValueUnit', 'getMaxFee', 'getMaxPriorityFee', 'getBaseFeePerGas', 'getGasPrice', 'getConfirmSettings', 'getValue', 'getGasEstimationPrompt', 'getMainnetPrompt', 'getGasPriceStatus', 'setValue', 'setValueUnit', 'setBaseFeePerGas', 'getCompiledContracts', 'getSelectedContractItem', 'selectContract'],
-  events: ['contractDeployed']
+  methods: ['getUI', 'getGasLimit', 'getMaxFee', 'getMaxPriorityFee', 'getBaseFeePerGas', 'getGasPrice', 'getConfirmSettings', 'getValue', 'getGasEstimationPrompt', 'getMainnetPrompt', 'getGasPriceStatus', 'getSelectedContractItem']
 }
 
 export class DeployPlugin extends Plugin {
-  editor: any
-  fileManager: any
   getWidgetState: (() => DeployWidgetState) | null = null
   private getDispatch: (() => React.Dispatch<Actions>) | null = null
+
   constructor () {
     super(profile)
   }
@@ -74,27 +72,10 @@ export class DeployPlugin extends Plugin {
     return this.getWidgetState()?.gasPriceStatus
   }
 
-  getCompiledContracts() {
-    return this.getWidgetState()?.contracts.contractList
-  }
-
   getSelectedContractItem() {
     const selectedIndex = this.getWidgetState()?.selectedContractIndex
 
     return this.getWidgetState()?.contracts?.contractList[selectedIndex]
-  }
-
-  /**
-   * Selects a compiled contract of a file in the Deploy tab and shows that tab.
-   * Returns false when the file has not been compiled into the list yet.
-   */
-  selectContract(filePath: string, contractName?: string): boolean {
-    const contractList = this.getWidgetState()?.contracts?.contractList || []
-    let index = contractList.findIndex((contract) => contract.filePath === filePath && contract.name === contractName)
-    if (index < 0) index = contractList.findIndex((contract) => contract.filePath === filePath)
-    if (index >= 0) this.getDispatch()({ type: 'SET_SELECTED_CONTRACT_INDEX', payload: index })
-    window.dispatchEvent(new CustomEvent('udapp:switchTab', { detail: { tab: 'deploy' } }))
-    return index >= 0
   }
 
   setGasPriceStatus(status: boolean) {
@@ -121,16 +102,7 @@ export class DeployPlugin extends Plugin {
     this.getDispatch()({ type: 'SET_BASE_FEE_PER_GAS', payload: fee })
   }
 
-  setValue(value: string) {
-    this.getDispatch()({ type: 'SET_VALUE', payload: value })
-  }
-
-  setValueUnit(unit: 'wei' | 'gwei' | 'finney' | 'ether') {
-    this.getDispatch()({ type: 'SET_VALUE_UNIT', payload: unit })
-  }
-
   getUI() {
     return <DeployWidget plugin={this} />
   }
 }
-

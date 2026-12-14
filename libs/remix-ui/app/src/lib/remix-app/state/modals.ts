@@ -1,6 +1,4 @@
-import { Template, TemplateGroup } from '@remix-ui/workspace'
 import { ModalState } from '../interface'
-import { defaultFocusTemplateExplorer } from '../context/provider'
 
 export const ModalInitialState: ModalState = {
   modals: [],

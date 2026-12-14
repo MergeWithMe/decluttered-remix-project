@@ -32,13 +32,3 @@
 hr {
     background-color: var(--custom-onsurface-layer-2);
 }
-
-.messageTip {
-
-}
-
-.messageTip:hover {
-    cursor: pointer;
-    text-decoration: underline;
-}
-

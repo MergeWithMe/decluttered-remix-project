@@ -1,4 +1,6 @@
+import { app } from 'electron';
 import fs from 'fs';
+import path from 'path';
 
 function isDevEnv() {
   return process.env.NODE_ENV === 'development';
@@ -19,8 +21,10 @@ function hasArg(arg: string) {
   } else {
     // Production: create logs
     try {
-      const logFile = fs.createWriteStream('/tmp/remix-desktop.log', { flags: 'w' });
-      const errorLogFile = fs.createWriteStream('/tmp/remix-desktop.error.log', { flags: 'w' });
+      const logDir = app.getPath('logs');
+      fs.mkdirSync(logDir, { recursive: true });
+      const logFile = fs.createWriteStream(path.join(logDir, 'main.log'), { flags: 'w' });
+      const errorLogFile = fs.createWriteStream(path.join(logDir, 'main.error.log'), { flags: 'w' });
 
       const writeLog = (...args: any[]) => {
         return args.map(a =>

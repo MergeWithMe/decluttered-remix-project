@@ -1,14 +1,14 @@
 'use strict'
 import { ViewPlugin } from '@remixproject/engine-web'
 import React from 'react' // eslint-disable-line
-import { gitState, GitUI } from '@remix-ui/git'
+import { GitUI } from '@remix-ui/git'
 import * as packageJson from '../../../../../package.json'
 
 const profile = {
   name: 'dgit',
   displayName: 'Git',
   description: 'Git plugin for Remix',
-  methods: ['open', 'init', 'login', 'logOut'],
+  methods: ['open', 'init'],
   events: [''],
   version: packageJson.version,
   maintainedBy: 'Remix',
@@ -40,13 +40,4 @@ export class GitPlugin extends ViewPlugin {
   render() {
     return <div id='gitTab'><GitUI plugin={this} /></div>
   }
-
-  async login(){
-    this.emit('login')
-  }
-
-  async logOut(){
-    this.emit('disconnect')
-  }
-
 }

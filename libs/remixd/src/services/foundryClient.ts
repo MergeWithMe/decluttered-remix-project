@@ -71,8 +71,8 @@ export class FoundryClient extends PluginClient {
         const errMsg = '[Foundry Compilation]: Cannot compile in read-only mode'
         return reject(new Error(errMsg))
       }
-      const cmd = `forge build`
-      const options = { cwd: this.currentSharedFolder, shell: true }
+      const cmd = 'forge build --offline'
+      const options = { cwd: this.currentSharedFolder, shell: true, env: utils.offlineEnvironment() }
       const child = spawn(cmd, options)
       let result = ''
       let error = ''

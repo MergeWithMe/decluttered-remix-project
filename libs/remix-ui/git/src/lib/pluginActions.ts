@@ -1,17 +1,15 @@
 
-import { fileStatusResult, gitActionDispatch, gitState } from "../types"
+import { fileStatusResult } from "../types"
 import { fileDecoration, fileDecorationType } from "@remix-ui/file-decorators"
 import { removeSlash } from "../utils"
 import { getFilesByStatus } from "./fileHelpers"
 import { commitChange, CustomRemixApi } from "@remix-api";
 import { Plugin } from "@remixproject/engine";
 
-let plugin: Plugin<any, CustomRemixApi>, gitDispatch: React.Dispatch<gitActionDispatch>, loaderDispatch: React.Dispatch<any>
+let plugin: Plugin<any, CustomRemixApi>
 
-export const setPlugin = (p: Plugin<any, CustomRemixApi>, gitDispatcher: React.Dispatch<gitActionDispatch>, loaderDispatcher: React.Dispatch<any>) => {
+export const setPlugin = (p: Plugin<any, CustomRemixApi>) => {
   plugin = p
-  gitDispatch = gitDispatcher
-  loaderDispatch = loaderDispatcher
 }
 
 export const statusChanged = (badges: number) => {
@@ -31,11 +29,6 @@ export const openFile = async (path: string) => {
 export const openDiff = async (change: commitChange) => {
   if (!plugin) return
   plugin.call('fileManager', 'diff', change)
-}
-
-export const saveToken = async (token: string) => {
-  if (!plugin) return
-  await plugin.call('config', 'setAppParameter', 'settings/gist-access-token', token)
 }
 
 export const setFileDecorators = async (files: fileStatusResult[]) => {
@@ -100,12 +93,4 @@ export const clearFileDecorator = async(path: string) => {
 
 export const openFolderInSameWindow = async (path: string) => {
   await plugin.call('fs', 'openFolderInSameWindow', path)
-}
-
-export const openCloneDialog = async () => {
-  plugin.call('filePanel', 'clone')
-}
-
-export const loginWithGitHub = async () => {
-  plugin && await plugin.call('githubAuthHandler', 'login');
 }

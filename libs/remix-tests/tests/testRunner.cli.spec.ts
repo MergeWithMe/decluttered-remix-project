@@ -1,35 +1,21 @@
-import { spawnSync, execSync } from 'child_process'
+import { spawnSync } from 'child_process'
 import { resolve } from 'path'
 import { expect } from 'chai';
 
 describe('testRunner: remix-tests CLI', function(){
   this.timeout(120000)
-  // remix-tests binary, after build, is used as executable
 
-  const executablePath = resolve(__dirname + '/../../../dist/libs/remix-tests/bin/remix-tests')
-
-  const result = spawnSync('ls', { cwd: resolve(__dirname + '/../../../dist/libs/remix-tests') })
-  if (result) {
-    const dirContent = result.stdout.toString()
-    // Install dependencies if 'node_modules' is not already present
-    if (!dirContent.includes('node_modules')) {
-      execSync('yarn add @remix-project/remix-lib ../../libs/remix-lib', { cwd: resolve(__dirname + '/../../../dist/libs/remix-tests') })
-      execSync('yarn add @remix-project/remix-url-resolver ../../libs/remix-url-resolver', { cwd: resolve(__dirname + '/../../../dist/libs/remix-tests') })
-      execSync('yarn add @remix-project/remix-solidity ../../libs/remix-solidity', { cwd: resolve(__dirname + '/../../../dist/libs/remix-tests') })
-      execSync('yarn add @remix-project/remix-simulator ../../libs/remix-simulator', { cwd: resolve(__dirname + '/../../../dist/libs/remix-tests') })
-      execSync('yarn install', { cwd: resolve(__dirname + '/../../../dist/libs/remix-tests') })
-    }
-  }
+  const run = (...args: string[]) => spawnSync(process.execPath, ['-r', 'tsconfig-paths/register', '-r', 'ts-node/register/transpile-only', resolve(__dirname, '../src/run.ts'), ...args])
 
   describe('test various CLI options', function() {
     it('remix-tests version', () => {
-      const res = spawnSync(executablePath, ['-V'])
+      const res = run('-V')
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       expect(res.stdout.toString().trim()).to.equal(require('../package.json').version, `actual value: ${res.stdout.toString()}`)
     })
 
     it('remix-tests help', () => {
-      const res = spawnSync(executablePath, ['-h'])
+      const res = run('-h')
       console.log(res.stdout.toString())
       const expectedHelp = `Usage: remix-tests [options] [command] <file_path>
 
@@ -43,11 +29,9 @@ Options:
   -o, --optimize <bool>       enable/disable optimization
   -r, --runs <number>         set runs (e.g: 150, 250 etc)
   -v, --verbose <level>       set verbosity level (0 to 5)
-  -f, --fork <string>         set hard fork (e.g: istanbul, berlin etc. See
-                              full list of hard forks here:
-                              https://github.com/ethereumjs/ethereumjs-monorepo/tree/master/packages/common/src/hardforks.ts)
-  -n, --nodeUrl <string>      set node url (e.g:
-                              https://mainnet.infura.io/v3/your-api-key)
+  -f, --fork <string>         set hard fork (e.g: istanbul, berlin etc.)
+  -n, --nodeUrl <string>      set node url of a local node to fork from (e.g:
+                              http://127.0.0.1:8545)
   -b, --blockNumber <string>  set block number (e.g: 123456)
   -k, --killProcess <bool>    kill process when tests fail
   -h, --help                  display help for command
@@ -59,7 +43,7 @@ Commands:
     })
 
     it('remix-tests running a test file', function() {
-      const res = spawnSync(executablePath, [resolve(__dirname + '/examples_0/assert_ok_test.sol')])
+      const res = run(resolve(__dirname + '/examples_0/assert_ok_test.sol'))
       // match initial lines
       console.log(res.stdout.toString())
       expect(res.stdout.toString().trim()).to.match(/:: Running tests using remix-tests ::/)
@@ -78,10 +62,9 @@ Commands:
     })
 
     it('remix-tests running a test file with custom compiler version', () => {
-      const res = spawnSync(executablePath, ['--compiler', '0.7.4', resolve(__dirname + '/examples_0/assert_ok_test.sol')])
+      const res = run('--compiler', '0.7.6', resolve(__dirname + '/examples_0/assert_ok_test.sol'))
       // match initial lines
-      expect(res.stdout.toString().trim()).to.contain('Compiler version set to 0.7.4. Latest version is')
-      expect(res.stdout.toString().trim()).to.contain('Loading remote solc version v0.7.4+commit.3f05b770 ...')
+      expect(res.stdout.toString().trim()).to.contain('Compiler version set to 0.7.6')
       expect(res.stdout.toString().trim()).to.match(/:: Running tests using remix-tests ::/)
       // expect(res.stdout.toString().trim()).to.match(/creation of library remix_tests.sol:Assert pending.../)
       // match test result
@@ -92,13 +75,19 @@ Commands:
     })
 
     it('remix-tests running a test file with unavailable custom compiler version (should fail)', () => {
-      const res = spawnSync(executablePath, ['--compiler', '1.10.4', resolve(__dirname + '/examples_0/assert_ok_test.sol')])
+      const res = run('--compiler', '1.10.4', resolve(__dirname + '/examples_0/assert_ok_test.sol'))
       // match initial lines
-      expect(res.stdout.toString().trim()).to.contain('No compiler found in releases with version 1.10.4')
+      expect(res.stdout.toString().trim()).to.contain('Compiler 1.10.4 is not bundled')
+    })
+
+    it('remix-tests refuses to fork from a node outside the local network', () => {
+      const res = run('--nodeUrl', 'https://mainnet.infura.io/v3/key', resolve(__dirname + '/examples_0/assert_ok_test.sol'))
+      expect(res.status).to.equal(1)
+      expect(res.stdout.toString()).to.contain('Only local nodes are allowed')
     })
 
     it('remix-tests running a test file with custom EVM', () => {
-      const res = spawnSync(executablePath, ['--evm', 'petersburg', resolve(__dirname + '/examples_0/assert_ok_test.sol')])
+      const res = run('--evm', 'petersburg', resolve(__dirname + '/examples_0/assert_ok_test.sol'))
       // match initial lines
       expect(res.stdout.toString().trim()).to.contain('EVM set to petersburg')
       expect(res.stdout.toString().trim()).to.match(/:: Running tests using remix-tests ::/)
@@ -111,7 +100,7 @@ Commands:
     })
 
     it('remix-tests running a test file by enabling optimization', () => {
-      const res = spawnSync(executablePath, ['--optimize', 'true', resolve(__dirname + '/examples_0/assert_ok_test.sol')])
+      const res = run('--optimize', 'true', resolve(__dirname + '/examples_0/assert_ok_test.sol'))
       // match initial lines
       expect(res.stdout.toString().trim().includes('Optimization is enabled'))
       expect(res.stdout.toString().trim()).to.match(/:: Running tests using remix-tests ::/)
@@ -124,7 +113,7 @@ Commands:
     })
 
     it('remix-tests running a test file by enabling optimization and setting runs', () => {
-      const res = spawnSync(executablePath, ['--optimize', 'true', '--runs', '300', resolve(__dirname + '/examples_0/assert_ok_test.sol')])
+      const res = run('--optimize', 'true', '--runs', '300', resolve(__dirname + '/examples_0/assert_ok_test.sol'))
       // match initial lines
       expect(res.stdout.toString().trim()).to.contain('Optimization is enabled')
       expect(res.stdout.toString().trim()).to.contain('Runs set to 300')
@@ -138,16 +127,15 @@ Commands:
     })
 
     it('remix-tests running a test file without enabling optimization and setting runs (should fail)', () => {
-      const res = spawnSync(executablePath, ['--runs', '300', resolve(__dirname + '/examples_0/assert_ok_test.sol')])
+      const res = run('--runs', '300', resolve(__dirname + '/examples_0/assert_ok_test.sol'))
       // match initial lines
       expect(res.stdout.toString().trim()).to.contain('Optimization should be enabled for runs')
     })
 
     it('remix-tests running a test file with all options', () => {
-      const res = spawnSync(executablePath, ['--compiler', '0.7.5', '--evm', 'istanbul', '--optimize', 'true', '--runs', '250', resolve(__dirname + '/examples_0/assert_ok_test.sol')])
+      const res = run('--compiler', '0.8.20', '--evm', 'istanbul', '--optimize', 'true', '--runs', '250', resolve(__dirname + '/examples_0/assert_ok_test.sol'))
       // match initial lines
-      expect(res.stdout.toString().trim()).to.contain('Compiler version set to 0.7.5. Latest version is')
-      expect(res.stdout.toString().trim()).to.contain('Loading remote solc version v0.7.5+commit.eb77ed08 ...')
+      expect(res.stdout.toString().trim()).to.contain('Compiler version set to 0.8.20')
       expect(res.stdout.toString().trim()).to.contain('EVM set to istanbul')
       expect(res.stdout.toString().trim()).to.contain('Optimization is enabled')
       expect(res.stdout.toString().trim()).to.contain('Runs set to 250')

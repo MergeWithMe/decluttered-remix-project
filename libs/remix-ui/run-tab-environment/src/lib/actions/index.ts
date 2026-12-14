@@ -1,31 +1,15 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import React from "react"
-import { isMonadSpec } from '@remix-project/remix-monad'
-import { Plugin } from "@remixproject/engine"
-import { Actions, Provider, SmartAccount, WidgetState, Account } from "../types"
-import { trackMatomoEvent } from "@remix-api"
-import { IntlShape } from "react-intl"
+import { Actions, Provider, WidgetState, Account } from "../types"
 import { addFVSProvider } from "./providers"
-import { aaLocalStorageKey, aaSupportedNetworks, getPimlicoBundlerURL, getPimlicoFetchOptions, toAddress } from "@remix-project/remix-lib"
-import * as chains from "viem/chains"
-import { custom, createWalletClient, createPublicClient, http } from "viem"
 import { BrowserProvider, BaseWallet, SigningKey, isAddress } from "ethers"
 import { toChecksumAddress, bytesToHex, isZeroAddress } from '@ethereumjs/util'
 import { isAccountDeleted, getAccountAlias, deleteAccount as deleteAccountFromStorage, setAccountAlias, clearAccountPreferences, getNextAvailableAccountNumber } from '../utils/accountStorage'
 import { eip7702Constants } from '@remix-project/remix-lib'
-import { formatBalance, shortenAddress } from '@remix-ui/helper'
+import { formatBalance } from '@remix-ui/helper'
 export * from "./providers"
 // eslint-disable-next-line @nrwl/nx/enforce-module-boundaries
 import { EnvironmentPlugin } from 'apps/remix-ide/src/app/udapp/udappEnv'
-import { entryPoint07Address } from "viem/account-abstraction"
-const { createSmartAccountClient } = require("permissionless") /* eslint-disable-line  @typescript-eslint/no-var-requires */
-const { toSafeSmartAccount } = require("permissionless/accounts") /* eslint-disable-line  @typescript-eslint/no-var-requires */
-const { createPimlicoClient } = require("permissionless/clients/pimlico") /* eslint-disable-line  @typescript-eslint/no-var-requires */
-
-async function accountScope(plugin: EnvironmentPlugin): Promise<string | undefined> {
-  const provider = await plugin.call('blockchain', 'getProvider')
-  return provider?.startsWith('vm-') && isMonadSpec(await plugin.call('blockchain', 'getCurrentFork')) ? 'monad' : undefined
-}
 
 export async function resetVmState (plugin: EnvironmentPlugin, widgetState: WidgetState, dispatch: React.Dispatch<Actions>) {
   const context = widgetState.providers.selectedProvider
@@ -47,11 +31,10 @@ export async function resetVmState (plugin: EnvironmentPlugin, widgetState: Widg
   const isPinnedContracts = await plugin.call('fileManager', 'exists', `.deploys/pinned-contracts/${context}`)
   if (isPinnedContracts) await plugin.call('fileManager', 'remove', `.deploys/pinned-contracts/${context}`)
   // Clear account preferences (aliases and deleted accounts)
-  clearAccountPreferences(await accountScope(plugin))
+  clearAccountPreferences()
   // Refresh account list to show default names and all accounts
   await getAccountsList(plugin, dispatch)
   plugin.call('notification', 'toast', `VM state reset successfully.`)
-  trackMatomoEvent(plugin, { category: 'udapp', action: 'deleteState', name: 'VM state reset', isClick: false })
 }
 
 export async function forkState (plugin: EnvironmentPlugin, dispatch: React.Dispatch<Actions>, currentProvider: Provider, forkName: string) {
@@ -97,39 +80,29 @@ export async function forkState (plugin: EnvironmentPlugin, dispatch: React.Disp
   }
   dispatch({ type: 'SET_CURRENT_PROVIDER', payload: name })
   plugin.emit('providersChanged', { name })
-  trackMatomoEvent(plugin, { category: 'udapp', action: 'forkState', name: `forked from ${context}`, isClick: false })
 }
 
 export async function setExecutionContext (provider: Provider, plugin: EnvironmentPlugin, dispatch: React.Dispatch<Actions>) {
   try {
     plugin.blockchain.discardPreviousConnectionAttempt()
   } catch (e) {}
-  if (provider.name === 'walletconnect') {
-    await plugin.call('walletconnect', 'openModal')
-    plugin.on('walletconnect', 'connectionSuccessful', async () => {
-      await plugin.call('blockchain', 'changeExecutionContext', { context: provider.name, fork: provider.config.fork })
-      dispatch({ type: 'SET_CURRENT_PROVIDER', payload: provider.name })
-      plugin.emit('providersChanged', provider)
-    })
-    plugin.on('walletconnect', 'connectionFailed', (msg) => {
-      plugin.call('notification', 'toast', msg)
-      cleanupWalletConnectEvents(plugin)
-    })
-    plugin.on('walletconnect', 'connectionDisconnected', (msg) => {
-      plugin.call('notification', 'toast', msg)
-      cleanupWalletConnectEvents(plugin)
-    })
-  } else {
-    await plugin.call('blockchain', 'changeExecutionContext', { context: provider.name, fork: provider.config.fork })
-    dispatch({ type: 'SET_CURRENT_PROVIDER', payload: provider.name })
-    plugin.emit('providersChanged', provider)
-  }
+  await plugin.call('blockchain', 'changeExecutionContext', { context: provider.name, fork: provider.config.fork })
+  dispatch({ type: 'SET_CURRENT_PROVIDER', payload: provider.name })
+  plugin.emit('providersChanged', provider)
 }
 
-function cleanupWalletConnectEvents (plugin: Plugin) {
-  plugin.off('walletconnect', 'connectionFailed')
-  plugin.off('walletconnect', 'connectionDisconnected')
-  plugin.off('walletconnect', 'connectionSuccessful')
+/**
+ * Switch to the environment picked in the UI, which may ask for its settings first.
+ * @returns false if the user closed that dialog, or if the environment isn't available
+ */
+export async function selectProvider (provider: Provider, plugin: EnvironmentPlugin, dispatch: React.Dispatch<Actions>): Promise<boolean> {
+  try {
+    await setExecutionContext(provider, plugin, dispatch)
+    return true
+  } catch (error) {
+    if (!['Canceled', 'Hide'].includes(error.message) && error.name !== 'AbortError') plugin.call('notification', 'toast', error.message)
+    return false
+  }
 }
 
 export async function getAccountsList (plugin: EnvironmentPlugin, dispatch: React.Dispatch<Actions>) {
@@ -138,88 +111,38 @@ export async function getAccountsList (plugin: EnvironmentPlugin, dispatch: Reac
 
 async function loadAccountsList (plugin: EnvironmentPlugin, dispatch: React.Dispatch<Actions>, isCurrent: () => boolean) {
   let accounts = await plugin.call('blockchain', 'getAccounts')
-  const provider = await plugin.call('blockchain', 'getProvider')
-  const scope = await accountScope(plugin)
   if (!isCurrent()) return
-  let safeAddresses = []
-  let storedSmartAccounts = {}
-
-  if (provider && provider.startsWith('injected') && accounts?.length) {
-    const smartAccountsStr = localStorage.getItem(aaLocalStorageKey)
-    const networkStatus = await plugin.call('blockchain', 'getCurrentNetworkStatus')
-    const currentChainId = networkStatus?.network?.id
-    if (smartAccountsStr) {
-      const smartAccountsObj = JSON.parse(smartAccountsStr)
-      if (smartAccountsObj[currentChainId]) {
-        storedSmartAccounts = smartAccountsObj[currentChainId]
-      } else {
-        smartAccountsObj[currentChainId] = {}
-        localStorage.setItem(aaLocalStorageKey, JSON.stringify(smartAccountsObj))
-      }
-    } else {
-      const objToStore = {}
-      objToStore[currentChainId] = {}
-      localStorage.setItem(aaLocalStorageKey, JSON.stringify(objToStore))
-    }
-    safeAddresses = Object.keys(storedSmartAccounts)
-    if (safeAddresses.length) accounts.push(...safeAddresses)
-  }
   if (!accounts) accounts = []
 
   // Filter out deleted accounts
-  accounts = accounts.filter((account: string) => !isAccountDeleted(account, scope))
+  accounts = accounts.filter((account: string) => !isAccountDeleted(account))
   const defaultAccounts = []
-  const smartAccounts = []
   for (const account of accounts) {
     const balance = await plugin.blockchain.getBalanceInEther(account)
     if (!isCurrent()) return
-    let alias = getAccountAlias(account, scope)
+    let alias = getAccountAlias(account)
 
     if (!alias) {
-      const accountNumber = getNextAvailableAccountNumber(scope)
+      const accountNumber = getNextAvailableAccountNumber()
 
       alias = `Account ${accountNumber}`
-      setAccountAlias(account, alias, scope)
+      setAccountAlias(account, alias)
     }
 
-    if (provider.startsWith('injected') && plugin.blockchain && plugin.blockchain['networkNativeCurrency'] && plugin.blockchain['networkNativeCurrency'].symbol)
-      defaultAccounts.push({
-        alias: alias,
-        account: account,
-        balance: formatBalance(balance, 3),
-        symbol: plugin.blockchain['networkNativeCurrency'].symbol
-      })
-    else
-      defaultAccounts.push({
-        alias: alias,
-        account: account,
-        balance: formatBalance(balance, 3),
-        symbol: plugin.blockchain['networkNativeCurrency']?.symbol || 'ETH'
-      })
-    if (safeAddresses.length && safeAddresses.includes(account)) {
-      const storedSmartAccount = storedSmartAccounts[account]
-      smartAccounts.push({
-        alias: storedSmartAccount?.alias || alias,
-        account: account,
-        balance: formatBalance(balance, 3),
-        salt: storedSmartAccount?.salt,
-        ownerEOA: storedSmartAccount?.ownerEOA,
-        timestamp: storedSmartAccount?.timestamp,
-        symbol: plugin.blockchain['networkNativeCurrency']?.symbol
-      })
-    }
+    defaultAccounts.push({
+      alias: alias,
+      account: account,
+      balance: formatBalance(balance, 3),
+      symbol: 'ETH'
+    })
   }
   if (!isCurrent()) return
   dispatch({ type: 'SET_ACCOUNTS', payload: defaultAccounts })
-  dispatch({ type: 'SET_SMART_ACCOUNTS', payload: smartAccounts })
 }
 
 export async function loadAllDelegations (plugin: EnvironmentPlugin, accounts: Account[], currentProvider: string, dispatch: React.Dispatch<Actions>) {
   // Only load delegations for EIP-7702 compatible environments
-  if (currentProvider !== 'vm-prague' && currentProvider !== 'vm-osaka' && !currentProvider.includes('mainnet-fork')) {
-    const monad = currentProvider.startsWith('vm-') && isMonadSpec(await plugin.call('blockchain', 'getCurrentFork'))
-    if (!monad) return
-  }
+  if (currentProvider !== 'vm-prague' && currentProvider !== 'vm-osaka') return
 
   try {
     const web3 = await plugin.call('blockchain', 'web3')
@@ -251,120 +174,8 @@ export async function createNewAccount (plugin: EnvironmentPlugin, dispatch: Rea
 
     plugin.call('notification', 'toast', `account ${address} created`)
     await getAccountsList(plugin, dispatch)
-    trackMatomoEvent(plugin, { category: 'udapp', action: 'newAccount', name: shortenAddress(address), isClick: false })
   } catch (error) {
     return plugin.call('notification', 'toast', 'Cannot create an account: ' + error)
-  }
-}
-
-export async function createSmartAccount (plugin: EnvironmentPlugin, widgetState: WidgetState, dispatch: React.Dispatch<Actions>) {
-  plugin.call('notification', 'toast', `Preparing tx to sign...`)
-  const currentEnv = await plugin.call('blockchain', 'getProviderObject')
-  const chainId = widgetState.network.chainId
-  const chain = chains[aaSupportedNetworks[chainId].name]
-  const PUBLIC_NODE_URL = aaSupportedNetworks[chainId].publicNodeUrl
-  const BUNDLER_URL = getPimlicoBundlerURL(chainId)
-  const safeAddresses: string[] = widgetState.accounts.smartAccounts.map(account => account.account)
-  let salt: number = 0
-
-  // @ts-ignore
-  const [account] = await currentEnv.provider.request({ method: 'eth_requestAccounts' })
-
-  const walletClient = createWalletClient({
-    account,
-    chain,
-    transport: custom(currentEnv.provider),
-  })
-
-  const publicClient = createPublicClient({
-    chain,
-    transport: http(PUBLIC_NODE_URL) // choose any provider here
-  })
-
-  const safeAddressesLength = safeAddresses.length
-  if (safeAddressesLength) {
-    const lastSafeAddress: string = safeAddresses[safeAddressesLength - 1]
-    const lastSmartAccount = widgetState.accounts.smartAccounts.find(acc => acc.account === lastSafeAddress)
-    salt = lastSmartAccount?.salt != null ? lastSmartAccount.salt + 1 : 0
-  }
-
-  try {
-    const safeAccount = await toSafeSmartAccount({
-      client: publicClient,
-      entryPoint: {
-        address: entryPoint07Address,
-        version: "0.7",
-      },
-      owners: [walletClient],
-      saltNonce: salt,
-      version: "1.4.1"
-    })
-
-    const paymasterClient = createPimlicoClient({
-      transport: http(BUNDLER_URL, { fetchOptions: getPimlicoFetchOptions() }),
-      entryPoint: {
-        address: entryPoint07Address,
-        version: "0.7",
-      },
-    })
-
-    const saClient = createSmartAccountClient({
-      account: safeAccount,
-      chain,
-      paymaster: paymasterClient,
-      bundlerTransport: http(BUNDLER_URL, { fetchOptions: getPimlicoFetchOptions() }),
-      userOperation: {
-        estimateFeesPerGas: async () => (await paymasterClient.getUserOperationGasPrice()).fast,
-      }
-    })
-
-    // Make a dummy tx to force smart account deployment
-    const useropHash = await saClient.sendUserOperation({
-      calls: [{
-        to: toAddress,
-        value: 0
-      }]
-    })
-    plugin.call('notification', 'toast', `Waiting for tx confirmation, can take 5-10 seconds...`)
-    await saClient.waitForUserOperationReceipt({ hash: useropHash })
-
-    console.log('safeAccount: ', safeAccount)
-
-    const sAccount: SmartAccount = {
-      alias: `Smart Account ${safeAddressesLength + 1}`,
-      account : safeAccount.address,
-      balance: '0',
-      salt,
-      ownerEOA: account,
-      timestamp: Date.now()
-    }
-    const smartAccounts = [...widgetState.accounts.smartAccounts, sAccount]
-
-    // Convert array to object format for storage (keyed by address)
-    const smartAccountsForStorage = smartAccounts.reduce((acc, sa) => {
-      acc[sa.account] = sa
-      return acc
-    }, {})
-
-    // Save smart accounts in local storage
-    const smartAccountsStr = localStorage.getItem(aaLocalStorageKey)
-    if (!smartAccountsStr) {
-      const objToStore = {}
-      objToStore[chainId] = smartAccountsForStorage
-      localStorage.setItem(aaLocalStorageKey, JSON.stringify(objToStore))
-    } else {
-      const smartAccountsObj = JSON.parse(smartAccountsStr)
-      smartAccountsObj[chainId] = smartAccountsForStorage
-      localStorage.setItem(aaLocalStorageKey, JSON.stringify(smartAccountsObj))
-    }
-    await getAccountsList(plugin, dispatch)
-    await trackMatomoEvent(plugin, { category: 'udapp', action: 'safeSmartAccount', name: `createdSuccessfullyForChainID:${chainId}`, isClick: false })
-    return plugin.call('notification', 'toast', `Safe account ${safeAccount.address} created for owner ${account}`)
-  } catch (error) {
-    await trackMatomoEvent(plugin, { category: 'udapp', action: 'safeSmartAccount', name: `creationFailedWithError:${error.message}`, isClick: false })
-    console.error('Failed to create safe smart account: ', error)
-    if (error.message.includes('User rejected the request')) return plugin.call('notification', 'toast', `User rejected the request to create safe smart account !!!`)
-    else return plugin.call('notification', 'toast', `Failed to create safe smart account !!!`)
   }
 }
 
@@ -450,14 +261,6 @@ export async function authorizeDelegation (contractAddress: string, plugin: Envi
   }
 
   await plugin.call('blockchain', 'dumpState')
-
-  trackMatomoEvent(plugin, {
-    category: 'udapp',
-    action: 'authorizeDelegation',
-    name: isZeroAddress(contractAddress) ? 'removed' : 'created',
-    isClick: false
-  })
-
   return { txHash: receipt.hash }
 }
 
@@ -469,7 +272,6 @@ export async function signMessageWithAddress (
 ): Promise<{ msgHash: string, signedData: string }> {
   try {
     const result = await plugin.call('blockchain', 'signMessage', message, account, passphrase)
-    trackMatomoEvent(plugin, { category: 'udapp', action: 'signUsingAccount', name: 'signed', isClick: false })
     return result
   } catch (err) {
     console.error(err)
@@ -496,13 +298,12 @@ export async function deleteAccountAction (
   }
 
   // Mark account as deleted in localStorage
-  deleteAccountFromStorage(accountAddress, await accountScope(plugin))
+  deleteAccountFromStorage(accountAddress)
 
   // Refresh accounts list
   await getAccountsList(plugin, dispatch)
 
   plugin.call('notification', 'toast', `Account ${accountAddress} deleted`)
-  trackMatomoEvent(plugin, { category: 'udapp', action: 'deleteAccount', name: shortenAddress(accountAddress), isClick: false })
 }
 
 export async function updateAccountAlias (
@@ -512,32 +313,18 @@ export async function updateAccountAlias (
   dispatch: React.Dispatch<Actions>
 ) {
   // Save alias to localStorage
-  setAccountAlias(accountAddress, newAlias, await accountScope(plugin))
-
-  // Also update alias in smart account storage if this is a smart account
-  const smartAccountsStr = localStorage.getItem(aaLocalStorageKey)
-  if (smartAccountsStr) {
-    const smartAccountsObj = JSON.parse(smartAccountsStr)
-    const networkStatus = await plugin.call('blockchain', 'getCurrentNetworkStatus')
-    const currentChainId = networkStatus?.network?.id
-
-    if (smartAccountsObj[currentChainId] && smartAccountsObj[currentChainId][accountAddress]) {
-      smartAccountsObj[currentChainId][accountAddress].alias = newAlias
-      localStorage.setItem(aaLocalStorageKey, JSON.stringify(smartAccountsObj))
-    }
-  }
+  setAccountAlias(accountAddress, newAlias)
 
   // Refresh accounts list to show updated alias
   await getAccountsList(plugin, dispatch)
 
   plugin.call('notification', 'toast', `Account alias updated to "${newAlias}"`)
-  trackMatomoEvent(plugin, { category: 'udapp', action: 'accountAliasSaved', name: newAlias, isClick: false })
 }
 
 export async function refreshAccountBalances (plugin: EnvironmentPlugin, dispatch: React.Dispatch<Actions>) {
   return refreshForCurrentProvider(plugin, async isCurrent => {
     const widgetState = plugin.getWidgetState()
-    const allAccounts = [...(widgetState.accounts?.defaultAccounts || []), ...(widgetState.accounts?.smartAccounts || [])]
+    const allAccounts = widgetState.accounts?.defaultAccounts || []
 
     for (const account of allAccounts) {
       const balance = await plugin.call('blockchain', 'getBalanceInEther', account.account)

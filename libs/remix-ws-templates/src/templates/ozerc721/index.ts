@@ -20,9 +20,7 @@ export default async (opts: any, plugin, overrides) => {
     // @ts-ignore
     '.prettierrc.json': (await import('raw-loader!./.prettierrc')).default,
     // @ts-ignore
-    'remix.config.json': (await import('raw-loader!./remix.config')).default,
-    // @ts-ignore
-    'remappings.txt': erc721.getVersionedRemappings(config).join('\n')
+    'remix.config.json': (await import('raw-loader!./remix.config')).default
   }
 
   // If no options are selected, opts.upgradeable will be undefined

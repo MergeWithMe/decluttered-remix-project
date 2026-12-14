@@ -1,17 +1,13 @@
-import React, {useContext, useEffect, useState} from 'react' //eslint-disable-line
-import { useIntl } from 'react-intl'
+import React, { useEffect, useState } from 'react'
 import { CopyToClipboard } from '@remix-ui/clipboard'
 import { helper } from '@remix-project/remix-solidity'
-import { TrackingContext } from '@remix-ide/tracking'
-import { AIEvent } from '@remix-api'
-import { gotoError, fixWithRemixAI } from './error-actions'
+import { gotoError } from './error-actions'
 import './renderer.css'
 
 interface RendererProps {
   message: any
   opt?: RendererOptions
   plugin: any
-  context?: string
 }
 
 type RendererOptions = {
@@ -23,9 +19,7 @@ type RendererOptions = {
   errFile?: string
 }
 
-export const Renderer = ({ message, opt, plugin, context }: RendererProps) => {
-  const intl = useIntl()
-  const { trackMatomoEvent } = useContext(TrackingContext)
+export const Renderer = ({ message, opt, plugin }: RendererProps) => {
   const [messageText, setMessageText] = useState(null)
   const [editorOptions, setEditorOptions] = useState<RendererOptions>({
     useSpan: false,
@@ -66,29 +60,16 @@ export const Renderer = ({ message, opt, plugin, context }: RendererProps) => {
   }, [message, opt])
 
   const handleErrorClick = (opt) => {
-    console.debug('[renderer] handleErrorClick()', { opt })
     if (opt.click) {
-      console.debug('[renderer] handleErrorClick -> custom click handler')
       opt.click(message)
     } else if (opt.errFile !== undefined && opt.errLine !== undefined && opt.errCol !== undefined) {
-      console.debug('[renderer] handleErrorClick -> _errorClick with', { file: opt.errFile, line: opt.errLine, col: opt.errCol })
-      _errorClick(opt.errFile, opt.errLine, opt.errCol)
+      gotoError(plugin, opt.errFile, opt.errLine, opt.errCol)
     }
   }
 
   const handleClose = () => {
     setClose(true)
   }
-
-  const _errorClick = (errFile, errLine, errCol) => gotoError(plugin, errFile, errLine, errCol)
-
-  const askGtp = () => fixWithRemixAI(
-    plugin,
-    editorOptions.errFile,
-    messageText,
-    (content, filePath) => intl.formatMessage({ id: `${context || 'solidity' }.openaigptMessage` }, { content, messageText, filePath }),
-    trackMatomoEvent
-  )
 
   return (
     <>
@@ -108,20 +89,6 @@ export const Renderer = ({ message, opt, plugin, context }: RendererProps) => {
             <span className="ms-3 pt-1 py-1" >
               <CopyToClipboard content={messageText} className={` p-0 m-0 far fa-copy ${classList}`} direction={'top'} />
             </span>
-            <span
-              className="position-relative text-ai text-sm ps-0 pe-2"
-              style={{ fontSize: "x-small", alignSelf: "end" }}
-            >
-            </span>
-            <button
-              className="btn btn-ai"
-              data-id="ask-remix-ai-button"
-              onClick={(event) => { event.preventDefault(); askGtp() }}
-            >
-              <img src="assets/img/remixAI_small.svg" alt="Remix AI" className="explain-icon" />
-              <span>Fix with RemixAI</span>
-            </button>
-
           </div>
         </div>
       )}

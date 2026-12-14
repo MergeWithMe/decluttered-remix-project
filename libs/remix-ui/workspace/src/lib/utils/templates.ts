@@ -1,12 +1,11 @@
-import { TemplateGroup } from "@remix-ui/workspace"
-export const templates = (intl: any, plugin: any): TemplateGroup[] => {
+import { TemplateGroup } from './constants'
 
+export const templates = (intl: any): TemplateGroup[] => {
   return [
     {
       name: "Generic",
       items: [
         { value: "remixDefault", tagList: ["Solidity"], displayName: intl.formatMessage({ id: 'filePanel.basic' }), description: 'The default project' },
-        { value: 'remixAiTemplate', tagList: ['AI'], displayName: 'RemixAI Template Generation', IsArtefact: true, description: 'AI generated workspace. Workspace gets generated with a user prompt.' },
       ]
     },
     {
@@ -261,36 +260,6 @@ export const templates = (intl: any, plugin: any): TemplateGroup[] => {
       ]
     },
     {
-      name: "Gnosis Safe",
-      items: [
-        { value: "gnosisSafeMultisig", tagList: ["Solidity"], displayName: intl.formatMessage({ id: 'filePanel.multiSigWallet' }), description: 'Deploy or customize the Gnosis Safe MultiSig Wallet' }
-      ]
-    },
-    {
-      name: "Circom ZKP",
-      items: [
-        { value: "semaphore", tagList: ["ZKP", "Circom"], displayName: intl.formatMessage({ id: 'filePanel.semaphore' }), description: 'Semaphore protocol for casting a message as a provable group member' },
-        { value: "hashchecker", tagList: ["ZKP", "Circom"], displayName: intl.formatMessage({ id: 'filePanel.hashchecker' }), description: 'Hash checker Circom circuit' },
-        { value: "rln", tagList: ["ZKP", "Circom"], displayName: intl.formatMessage({ id: 'filePanel.rln' }), description: 'Rate Limiting Nullifier Circom circuit' }
-      ]
-    },
-    {
-      name: "Noir ZKP",
-      items: [
-        { value: "multNr", tagList: ["ZKP", "Noir"], displayName: intl.formatMessage({ id: 'filePanel.multNr' }), description: 'A simple multiplier circuit' }
-        // { value: "stealthDropNr", tagList: ["ZKP", "Noir"], displayName: intl.formatMessage({ id: 'filePanel.stealthDropNr' }), description: 'A stealth drop implementaion built in Noir' }
-      ]
-    },
-    {
-      name: "Uniswap V4",
-      items: [
-        { value: "uniswapV4Template",
-          displayName: intl.formatMessage({ id: 'filePanel.uniswapV4Template' }),
-          description: 'Use a Uniswap hook'
-        }
-      ]
-    },
-    {
       name: 'DeFi Protocols',
       items: [
         {
@@ -363,7 +332,6 @@ export const templates = (intl: any, plugin: any): TemplateGroup[] => {
           tagList: ["Proxy", "Upgradeable", "Solidity"],
           description: 'All three proxy patterns: Transparent, UUPS, and Beacon proxies with example implementations'
         },
-        { value: "accountAbstraction", displayName: 'Account Abstraction', IsArtefact: true, description: 'A repo about ERC-4337 and EIP-7702' },
         { value: "simpleEip7702", displayName: 'Simple EIP 7702', IsArtefact: true, description: 'Pectra upgrade allowing externally owned accounts (EOAs) to run contract code.' },
         { value: "introToEIP7702", displayName: 'Intro to EIP-7702', IsArtefact: true, description: 'A contract for demoing EIP-7702' }
       ]
@@ -400,74 +368,6 @@ export const templates = (intl: any, plugin: any): TemplateGroup[] => {
           description: 'Script for deploying a contract using the CREATE2 opcode'
         }
       ]
-    },
-    {
-      name: "Contract Verification",
-      items: [
-        {
-          value: "etherscanScripts",
-          displayName: intl.formatMessage({ id: 'filePanel.addscriptetherscan' }),
-          description: 'Script for verifying a Contract in Etherscan'
-        },
-      ],
-    },
-    {
-      name: 'GitHub Actions',
-      items: [
-        { value: "runJsTestAction",
-          displayName: intl.formatMessage({ id: 'filePanel.tssoltestghaction' }),
-          description: 'A Mocha Chai test workflow in a GitHub CI'
-        },
-        { value: "runSolidityUnittestingAction",
-          displayName: intl.formatMessage({ id: 'filePanel.solghaction' }),
-          description: 'Run a Solidity unit test workflow in a GitHub CI'
-        },
-        {
-          value: "runSlitherAction",
-          displayName: intl.formatMessage({ id: 'filePanel.slitherghaction' }),
-          description: 'Run a Slither security analysis in a GitHub CI'
-        }
-      ],
-      IsArtefact: true
-    },
-    {
-      name: 'Chainlink CRE',
-      items: [
-        {
-          value: "creAIPredictionMarket",
-          displayName: 'AI Prediction Market',
-          tagList: ["Solidity", "Chainlink"],
-          description: 'A Yes/No prediction market using Chainlink CRE'
-        },
-        {
-          value: "creWorldCupPredictionMarket",
-          displayName: 'World Cup Prediction Market',
-          tagList: ["Solidity", "Chainlink"],
-          description: 'A 1X2 sports prediction market using Chainlink CRE'
-        }
-      ]
-    },
-    {
-      name: "Generic ZKP",
-      items: [
-        {
-          value: "sindriScripts",
-          tagList: ["ZKP"],
-          displayName: intl.formatMessage({ id: 'filePanel.addscriptsindri' }),
-          description: 'Use the Sindri API to compile and generate proofs'
-        },
-      ],
-    },
-    {
-      name: "Arkiv",
-      items: [
-        {
-          value: "arkivScripts",
-          tagList: ["Arkiv", "Web3"],
-          displayName: 'Add Arkiv scripts',
-          description: 'Store and retrieve wallet-owned, queryable data on the Arkiv Network'
-        },
-      ],
     }
   ]
 }

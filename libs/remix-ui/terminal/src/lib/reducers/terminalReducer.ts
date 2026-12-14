@@ -1,4 +1,4 @@
-import { CLEAR_CONSOLE, CMD_HISTORY, EMPTY_BLOCK, ERROR, HTML, INFO, KNOWN_TRANSACTION, LISTEN_ON_NETWORK, LOG, TYPEWRITERLOG, TYPEWRITERWARNING, AITYPEWRITERWARNING, TYPEWRITERSUCCESS, NEW_TRANSACTION, SCRIPT, UNKNOWN_TRANSACTION, WARN, TOGGLE, SEARCH, SET_ISVM, SET_OPEN, COPYABLE_VALUES } from '../types/terminalTypes'
+import { CLEAR_CONSOLE, CMD_HISTORY, EMPTY_BLOCK, ERROR, HTML, INFO, KNOWN_TRANSACTION, LISTEN_ON_NETWORK, LOG, NEW_TRANSACTION, SCRIPT, UNKNOWN_TRANSACTION, WARN, TOGGLE, SEARCH, SET_ISVM, SET_OPEN, COPYABLE_VALUES } from '../types/terminalTypes'
 
 export const initialState = {
   journalBlocks: [],
@@ -110,38 +110,6 @@ export const registerCommandReducer = (state, action) => {
   }
 }
 
-export const registerFilterReducer = (state, action) => {
-  switch (action.type) {
-  case LOG:
-    return {
-      ...state,
-      data: Object.assign(initialState.data.filterFns, action.payload.data.filterFns),
-    }
-  case INFO:
-    return {
-      ...state,
-      data: Object.assign(initialState.data.filterFns, action.payload.data.filterFns),
-    }
-  case WARN:
-    return {
-      ...state,
-      data: Object.assign(initialState.data.filterFns, action.payload.data.filterFns),
-    }
-  case ERROR:
-    return {
-      ...state,
-      data: Object.assign(initialState.data.filterFns, action.payload.data.filterFns),
-    }
-  case SCRIPT:
-    return {
-      ...state,
-      data: Object.assign(initialState.data.filterFns, action.payload.data.filterFns),
-    }
-  default:
-    return { state }
-  }
-}
-
 export const addCommandHistoryReducer = (state, action) => {
   switch (action.type) {
   case CMD_HISTORY:
@@ -151,16 +119,6 @@ export const addCommandHistoryReducer = (state, action) => {
     }
   default:
     return { state }
-  }
-}
-
-export const remixWelcomeTextReducer = (state, action) => {
-  switch (action.type) {
-  case 'welcomeText':
-    return {
-      ...state,
-      journalBlocks: initialState.journalBlocks.push(action.payload.welcomeText),
-    }
   }
 }
 
@@ -175,26 +133,6 @@ export const registerScriptRunnerReducer = (state, action) => {
     return {
       ...state,
       journalBlocks: initialState.journalBlocks.push({ message: action.payload.message, style: 'text-log', provider: action.payload.provider }),
-    }
-  case TYPEWRITERLOG:
-    return {
-      ...state,
-      journalBlocks: initialState.journalBlocks.push({ message: action.payload.message, typewriter: true, style: 'text-log', provider: action.payload.provider }),
-    }
-  case AITYPEWRITERWARNING:
-    return {
-      ...state,
-      journalBlocks: initialState.journalBlocks.push({ message: action.payload.message, typewriter: true, style: 'text-ai', provider: action.payload.provider })
-    }
-  case TYPEWRITERWARNING:
-    return {
-      ...state,
-      journalBlocks: initialState.journalBlocks.push({ message: action.payload.message, typewriter: true, style: 'text-warning', provider: action.payload.provider }),
-    }
-  case TYPEWRITERSUCCESS:
-    return {
-      ...state,
-      journalBlocks: initialState.journalBlocks.push({ message: action.payload.message, typewriter: true, style: 'text-success', provider: action.payload.provider }),
     }
   case INFO:
     return {
@@ -219,12 +157,12 @@ export const registerScriptRunnerReducer = (state, action) => {
   case KNOWN_TRANSACTION:
     return {
       ...state,
-      journalBlocks: initialState.journalBlocks.push({ message: action.payload.message, style: '', name: 'knownTransaction', provider: action.payload.provider, currency: action.payload.currency }),
+      journalBlocks: initialState.journalBlocks.push({ message: action.payload.message, style: '', name: 'knownTransaction', provider: action.payload.provider }),
     }
   case UNKNOWN_TRANSACTION:
     return {
       ...state,
-      journalBlocks: initialState.journalBlocks.push({ message: action.payload.message, style: '', name: 'unknownTransaction', provider: action.payload.provider, currency: action.payload.currency }),
+      journalBlocks: initialState.journalBlocks.push({ message: action.payload.message, style: '', name: 'unknownTransaction', provider: action.payload.provider }),
     }
   case EMPTY_BLOCK:
     return {

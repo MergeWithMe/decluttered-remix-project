@@ -14,7 +14,7 @@ const profile = {
   name: 'editor',
   description: 'service - editor',
   version: packageJson.version,
-  methods: ['highlight', 'discardHighlight', 'clearAnnotations', 'addLineText', 'discardLineTexts', 'addAnnotation', 'gotoLine', 'revealRange', 'getCursorPosition', 'open', 'addModel','addErrorMarker', 'clearErrorMarkers', 'getText', 'getPositionAt', 'openReadOnly', 'displayEmptyReadOnlySession', 'showCustomDiff', 'hasUnacceptedChanges', 'clearAllBreakpoints', 'acceptDiff', 'discardDiff', 'getDiffSessions', 'setActiveDiff', 'closeDiffSession', 'openSplitView', 'closeSplitView', 'setForceReadOnly', 'isForceReadOnly'],
+  methods: ['highlight', 'discardHighlight', 'clearAnnotations', 'addLineText', 'discardLineTexts', 'addAnnotation', 'gotoLine', 'revealRange', 'getCursorPosition', 'open', 'addModel','addErrorMarker', 'clearErrorMarkers', 'getText', 'getPositionAt', 'openReadOnly', 'displayEmptyReadOnlySession', 'clearAllBreakpoints', 'acceptDiff', 'discardDiff', 'getDiffSessions'],
 }
 
 export default class Editor extends Plugin {
@@ -34,7 +34,6 @@ export default class Editor extends Plugin {
     this.event = new EventManager()
     this.sessions = {}
     this.readOnlySessions = {}
-    this.forceReadOnly = false
     this.previousInput = ''
     this.saveTimeout = null
     this.emptySession = null
@@ -44,37 +43,23 @@ export default class Editor extends Plugin {
     this.activeDiffId = null  // Currently active diff session
     this.diffCounter = 0  // Counter for generating unique diff IDs
 
-    // Split view state (for showing two different files side by side)
-    this.splitViewFile = null
-    this.splitViewContent = null
-    this.splitViewLeftPath = null
-
     this.modes = {
       sol: 'sol',
       yul: 'sol',
-      mvir: 'move',
       js: 'javascript',
       jsx: 'javascript',
       py: 'python',
       vy: 'python',
-      zok: 'zokrates',
-      lex: 'lexon',
       txt: 'text',
       json: 'json',
       abi: 'json',
       rs: 'rust',
-      cairo: 'cairo',
       ts: 'typescript',
       tsx: 'typescript',
-      move: 'move',
-      circom: 'circom',
-      nr: 'move',
       toml: 'toml',
       html: 'html',
       css: 'css',
-      sql: 'sql',
-      md: 'md',
-      subgraph: 'subgraph'
+      md: 'md'
     }
 
     this.activated = false
@@ -95,11 +80,8 @@ export default class Editor extends Plugin {
     this.monaco = null
     this.typeLoaderDebounce = null
 
-    this.tsModuleMappings = {}
     this.processedPackages = new Set()
-
-    this.typesLoadingCount = 0
-    this.shimDisposers = new Map()
+    this.typeLibs = new Map()
   }
 
 
@@ -120,9 +102,6 @@ export default class Editor extends Plugin {
       events={state.events}
       plugin={state.plugin}
       isDiff={state.isDiff}
-      diffSource={state.diffSource}
-      splitViewFile={state.splitViewFile}
-      splitViewContent={state.splitViewContent}
       setMonaco={(monaco) => this.setMonaco(monaco)}
     />
   }
@@ -155,9 +134,6 @@ export default class Editor extends Plugin {
       currentFile: this.currentFile,
       currentDiffFile: this.currentDiffFile,
       isDiff: this.isDiff,
-      diffSource: this.diffSource,
-      splitViewFile: this.splitViewFile,
-      splitViewContent: this.splitViewContent,
       events: this.events,
       plugin: this
     })
@@ -189,15 +165,14 @@ export default class Editor extends Plugin {
       const tsDefaults = ts.typescriptDefaults
       
       tsDefaults.setCompilerOptions({
-        moduleResolution: ts.ModuleResolutionKind.NodeNext,
-        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeJs,
+        module: ts.ModuleKind.ESNext, // allows await at the top level of a script
         target: ts.ScriptTarget.ES2022,
         lib: ['es2022', 'dom', 'dom.iterable'],
         allowNonTsExtensions: true,
         allowSyntheticDefaultImports: true,
-        skipLibCheck: true,
-        baseUrl: 'file:///node_modules/',
-        paths: this.tsModuleMappings,
+        esModuleInterop: true,
+        skipLibCheck: true
       })
       tsDefaults.setDiagnosticsOptions({ noSemanticValidation: false, noSyntaxValidation: false })
       ts.typescriptDefaults.setEagerModelSync(true)
@@ -226,8 +201,10 @@ export default class Editor extends Plugin {
       this.renderComponent()
     })
     this.on('scriptRunnerBridge', 'runnerChanged', async () => {
-      this.processedPackages.clear()
-      this.tsModuleMappings = {}
+      // runners differ in the versions of their packages
+      this.processedPackages = new Set()
+      this.typeLibs.forEach((lib) => lib.dispose())
+      this.typeLibs.clear()
 
       if (this.currentFile) {
         clearTimeout(this.typeLoaderDebounce)
@@ -245,157 +222,51 @@ export default class Editor extends Plugin {
     this.off('sidePanel', 'pluginDisabled')
   }
 
-  updateTsCompilerOptions() {
-    if (!this.monaco) return
-    
-    const tsDefaults = this.monaco.languages.typescript.typescriptDefaults
-    const currentOptions = tsDefaults.getCompilerOptions()
-    
-    tsDefaults.setCompilerOptions({
-      ...currentOptions,
-      paths: { ...currentOptions.paths, ...this.tsModuleMappings }
-    })
-  }
-  
-  toggleTsDiagnostics(enable) {
-    if (!this.monaco) return
-    const ts = this.monaco.languages.typescript
-    ts.typescriptDefaults.setDiagnosticsOptions({
-      noSemanticValidation: !enable,
-      noSyntaxValidation: false
-    })
+  addTypeLib (filePath, content) {
+    if (this.typeLibs.has(filePath)) return
+    this.typeLibs.set(filePath, this.monaco.languages.typescript.typescriptDefaults.addExtraLib(content, filePath))
   }
 
-  addShimForPackage(pkg) {
-    if (!this.monaco) return
-    const tsDefaults = this.monaco.languages.typescript.typescriptDefaults
+  /**
+   * Hands the typings of all packages imported by a script to Monaco
+   * @param {string} code content of the script
+   */
+  async loadTypes (code) {
+    const IMPORT_ANY_RE = /(?:import|export)\s+[^'"]*?from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|require\(\s*['"]([^'"]+)['"]\s*\)/g
+    const packages = [...code.matchAll(IMPORT_ANY_RE)]
+      .map((match) => (match[1] || match[2] || match[3] || '').trim())
+      .filter((path) => path && !path.startsWith('.') && !path.startsWith('/') && !path.startsWith('file://'))
+      .map((path) => path.split('/').slice(0, path.startsWith('@') ? 2 : 1).join('/'))
 
-    const shimMainPath = `file:///__shims__/${pkg}.d.ts`
-    const shimWildPath = `file:///__shims__/${pkg}__wildcard.d.ts`
-
-    if (!this.shimDisposers.has(shimMainPath)) {
-      const d1 = tsDefaults.addExtraLib(`declare module '${pkg}' { const _default: any\nexport = _default }`, shimMainPath)
-      this.shimDisposers.set(shimMainPath, d1)
-    }
-
-    if (!this.shimDisposers.has(shimWildPath)) {
-      const d2 = tsDefaults.addExtraLib(`declare module '${pkg}/*' { const _default: any\nexport = _default }`, shimWildPath)
-      this.shimDisposers.set(shimWildPath, d2)
-    }
-
-  }
-
-  removeShimsForPackage(pkg) {
-    const keys = [`file:///__shims__/${pkg}.d.ts`, `file:///__shims__/${pkg}__wildcard.d.ts`]
-    for (const k of keys) {
-      const disp = this.shimDisposers.get(k)
-      if (disp && typeof disp.dispose === 'function') {
-        disp.dispose()
-        this.shimDisposers.delete(k)
+    const processed = this.processedPackages
+    const available = await this.call('scriptRunnerBridge', 'getActiveRunnerLibs')
+    await Promise.all([...new Set(packages)].filter((name) => !processed.has(name)).map(async (name) => {
+      processed.add(name)
+      try {
+        const lib = available.find((lib) => lib.name === name)
+        const result = lib && await startTypeLoadingProcess(lib.types)
+        if (processed !== this.processedPackages) return // the script runner changed in the meantime
+        if (result && result.libs.length) {
+          result.libs.forEach((lib) => this.addTypeLib(lib.filePath, lib.content))
+        } else {
+          // no typings available: treat everything in the package as any
+          this.addTypeLib(`file:///__shims__/${name}.d.ts`, `declare module '${name}'\ndeclare module '${name}/*'`)
+        }
+      } catch (e) {
+        processed.delete(name)
+        console.error(`Loading the typings of "${name}" failed:`, e)
       }
-    }
+    }))
   }
 
-  beginTypesBatch() {
-    if (this.typesLoadingCount === 0) {
-      this.toggleTsDiagnostics(false)
-      this.triggerEvent('typesLoading', ['start'])
-    }
-    this.typesLoadingCount++
-    setTimeout(() => {
-      this.triggerEvent('typesLoading', ['end']) // type loading will continue to work in the background.
-    }, 10000)
-  }
-
-  endTypesBatch() {
-    this.typesLoadingCount = Math.max(0, this.typesLoadingCount - 1)
-    if (this.typesLoadingCount === 0) {
-      this.updateTsCompilerOptions()
-      this.toggleTsDiagnostics(true)
-      this.triggerEvent('typesLoading', ['end'])
-    }
-  }
-
-  addExtraLibs(libs) {
-    if (!this.monaco || !libs || libs.length === 0) return
-    
-    const tsDefaults = this.monaco.languages.typescript.typescriptDefaults
-    
-    libs.forEach(lib => {
-      if (!tsDefaults.getExtraLibs()[lib.filePath]) {
-        tsDefaults.addExtraLib(lib.content, lib.filePath)
-      }
-    })
-  }
-
-  // The conductor, called on every editor content change to parse 'import' statements and trigger the type loading process.
   async _onChange (file) {
     this.triggerEvent('didChangeFile', [file])
     if (this.monaco && (file.endsWith('.ts') || file.endsWith('.js') || file.endsWith('.tsx') || file.endsWith('.jsx'))) {
       clearTimeout(this.typeLoaderDebounce)
-      
-      this.typeLoaderDebounce = setTimeout(async () => {
-        if (!this.monaco) return
+      this.typeLoaderDebounce = setTimeout(() => {
         const model = this.monaco.editor.getModel(this.monaco.Uri.parse(file))
-        if (!model) return
-        const code = model.getValue()
-
-        try {
-          const IMPORT_ANY_RE = /(?:import|export)\s+[^'"]*?from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|require\(\s*['"]([^'"]+)['"]\s*\)/g
-          
-          const rawImports = [...code.matchAll(IMPORT_ANY_RE)]
-            .map(m => (m[1] || m[2] || m[3] || '').trim())
-            .filter(p => p && !p.startsWith('.') && !p.startsWith('/') && !p.startsWith('file://'))
-
-          const uniqueImports = [...new Set(rawImports)]
-          const getBasePackage = (p) => p.startsWith('@') ? p.split('/').slice(0, 2).join('/') : p.split('/')[0]
-          
-          const newBasePackages = [...new Set(uniqueImports.map(getBasePackage))]
-            .filter(p => !this.processedPackages.has(p))
-
-          if (newBasePackages.length === 0) return
-          
-          this.beginTypesBatch()
-
-          uniqueImports.forEach(pkgImport => this.addShimForPackage(pkgImport))
-          this.updateTsCompilerOptions()
-
-          await Promise.all(newBasePackages.map(async (basePackage) => {
-            this.processedPackages.add(basePackage)
-            
-            const activeRunnerLibs = await this.call('scriptRunnerBridge', 'getActiveRunnerLibs')
-            const libInfo = activeRunnerLibs.find(lib => lib.name === basePackage)
-            const packageToLoad = libInfo ? `${libInfo.name}@${libInfo.version}` : basePackage
-
-            try {
-              const result = await startTypeLoadingProcess(packageToLoad)
-              if (result && result.libs && result.libs.length > 0) {
-                this.addExtraLibs(result.libs)
-                if (result.subpathMap) {
-                  for (const [subpath, virtualPath] of Object.entries(result.subpathMap)) {
-                    this.tsModuleMappings[subpath] = [virtualPath]
-                  }
-                }
-                if (result.mainVirtualPath) {
-                  this.tsModuleMappings[basePackage] = [result.mainVirtualPath.replace('file:///node_modules/', '')]
-                }
-                this.tsModuleMappings[`${basePackage}/*`] = [`${basePackage}/*`]
-                
-                uniqueImports
-                  .filter(p => getBasePackage(p) === basePackage)
-                  .forEach(p => this.removeShimsForPackage(p))
-              }
-            } catch (e) {
-              this.processedPackages.delete(basePackage)
-              console.error(`[DIAGNOSE-DEEP-PASS] Crawler failed for "${basePackage}":`, e)
-            }
-          }))
-          this.endTypesBatch()
-        } catch (error) {
-          console.error('[DIAGNOSE-ONCHANGE] Critical error:', error)
-          this.endTypesBatch()
-        }
-      }, 1500)
+        if (model) this.loadTypes(model.getValue())
+      }, 500)
     }
 
     const currentFile = await this.call('fileManager', 'file')
@@ -492,7 +363,7 @@ export default class Editor extends Plugin {
           if (pathExists) {
             const contentDep = await readFile(pathDep)
             if (contentDep !== '') {
-              this.emit('addModel', contentDep, language, pathDep, this.forceReadOnly || this.readOnlySessions[path])
+              this.emit('addModel', contentDep, language, pathDep, this.readOnlySessions[path])
             }
           }
         } catch (e) {
@@ -511,7 +382,7 @@ export default class Editor extends Plugin {
   async _createSession (path, content, mode, readOnly) {
     if (!this.activated) return
 
-    this.emit('addModel', content, mode, path, this.forceReadOnly || readOnly || this.readOnlySessions[path])
+    this.emit('addModel', content, mode, path, readOnly || this.readOnlySessions[path])
     return {
       path,
       language: mode,
@@ -535,86 +406,13 @@ export default class Editor extends Plugin {
     return this.api.findMatches(this.currentFile, string)
   }
 
-  _simpleHash(str) {
-    let hash = 0;
-    if (str.length === 0) return hash.toString();
-    for (let i = 0; i < str.length; i++) {
-      const char = str.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
-      hash = hash & hash; // Convert to 32bit integer
-    }
-    return Math.abs(hash).toString();
-  }
-
-  async showCustomDiff (file, content) {
-    const source = this.getText(file) || ''
-    try {
-      const openedfiles = await this.call('fileManager', 'getOpenedFiles')
-      if (!openedfiles || !openedfiles[file]) {
-        await this.call('fileManager', 'openFile', file)
-        await new Promise(resolve => setTimeout(resolve, 500)) // wait for file to be opened and content to be loaded in the file manager
-      }
-      await this.openDiff({
-        hashOriginal: this._simpleHash(source),
-        hashModified: this._simpleHash(content),
-        readonly: true,
-        path: file,
-        modified: content,
-        original: source,
-        type: "modified",
-        source: 'ai'
-      })
-    } catch (err) {
-      console.error('[editor] showCustomDiff failed:', err)
-    }
-  }
-
-  hasUnacceptedChanges () {
-    return this.api.hasUnacceptedChanges()
-  }
-
-  /**
-   * Open a split view showing two files side by side
-   * @param {string} leftPath - Path of the file to show on the left
-   * @param {string} rightPath - Path of the file to show on the right
-   * @param {string} rightContent - Content for the right side
-   */
-  async openSplitView (leftPath, rightPath, rightContent) {
-    try {
-      // Make sure the left file is opened
-      const openedfiles = await this.call('fileManager', 'getOpenedFiles')
-      if (!openedfiles[leftPath]) {
-        await this.call('fileManager', 'openFile', leftPath)
-        await new Promise(resolve => setTimeout(resolve, 300))
-      }
-
-      // Set split view state
-      this.splitViewLeftPath = leftPath
-      this.splitViewFile = rightPath
-      this.splitViewContent = rightContent
-      this.renderComponent()
-    } catch (err) {
-      console.error('[editor] openSplitView failed:', err)
-      throw err
-    }
-  }
-
-  closeSplitView () {
-    this.splitViewFile = null
-    this.splitViewContent = null
-    this.splitViewLeftPath = null
-    this.renderComponent()
-  }
-
-  setIsDiff (isDiff, currentDiffFile = null, hashedPathModified = null, source = null) {
+  setIsDiff (isDiff, currentDiffFile = null, hashedPathModified = null) {
     this.isDiff = isDiff
-    // Who opened the diff: 'ai' (an edit RemixAI proposes) or 'ai-applied' (one it made); the diff view shows a bar to match
-    this.diffSource = isDiff ? source : null
     this.currentDiffFile = currentDiffFile
     this.hashedPathModified = hashedPathModified
   }
 
-  createDiffSession (originalPath, modifiedPath, originalContent, modifiedContent, filePath, source) {
+  createDiffSession (originalPath, modifiedPath, originalContent, modifiedContent, filePath) {
     const diffId = `diff_${++this.diffCounter}`
     this.diffSessions[diffId] = {
       id: diffId,
@@ -623,7 +421,6 @@ export default class Editor extends Plugin {
       originalContent,
       modifiedContent,
       filePath,
-      source,
       createdAt: Date.now()
     }
     return diffId
@@ -633,7 +430,7 @@ export default class Editor extends Plugin {
     if (this.diffSessions[diffId]) {
       this.activeDiffId = diffId
       const session = this.diffSessions[diffId]
-      this.setIsDiff(true, session.originalPath, session.modifiedPath, session.source)
+      this.setIsDiff(true, session.originalPath, session.modifiedPath)
       return true
     }
     return false
@@ -677,11 +474,9 @@ export default class Editor extends Plugin {
     }
     
     const diffSession = this.diffSessions[this.activeDiffId]
-    console.log('Accepting diff for', diffSession.filePath, { diffId: this.activeDiffId })
     
     // Open the original file with the modified content
     this.open(diffSession.filePath, diffSession.modifiedContent)
-    this.emit('customDiffAccepted', diffSession.filePath)
     
     // Close this diff session
     this.closeDiffSession(this.activeDiffId)
@@ -695,11 +490,9 @@ export default class Editor extends Plugin {
     }
     
     const diffSession = this.diffSessions[this.activeDiffId]
-    console.log('Discarding diff for', diffSession.filePath, { diffId: this.activeDiffId })
     
     // Open the original file with the original content (discarding changes)
     this.open(diffSession.filePath, diffSession.originalContent)
-    this.emit('customDiffRejected', diffSession.filePath)
     
     // Close this diff session
     this.closeDiffSession(this.activeDiffId)
@@ -708,23 +501,7 @@ export default class Editor extends Plugin {
   }
 
   addModel(path, content) {
-    this.emit('addModel', content, this._getMode(path), path, this.forceReadOnly || this.readOnlySessions[path])
-  }
-
-  /**
-   * Force every session (existing and future) into read-only mode, regardless of their own read-only state.
-   * @param {boolean} value
-   */
-  setForceReadOnly (value) {
-    this.forceReadOnly = value
-    for (const path in this.sessions) {
-      this.emit('addModel', '', this._getMode(path), path, this.forceReadOnly || this.readOnlySessions[path])
-    }
-    this.triggerEvent('forceReadOnlyChanged', [this.forceReadOnly])
-  }
-
-  isForceReadOnly () {
-    return this.forceReadOnly
+    this.emit('addModel', content, this._getMode(path), path, this.readOnlySessions[path])
   }
 
   /**
@@ -812,8 +589,7 @@ export default class Editor extends Plugin {
       hashedPathModified, 
       change.original, 
       change.modified, 
-      change.path,
-      change.source
+      change.path
     )
     
     // Set this as the active diff
@@ -1007,8 +783,7 @@ export default class Editor extends Plugin {
     if (!filePath) return
     try {
       const currentFile = await this.call('fileManager', 'file')
-      const resolved = await this.call('resolutionIndex', 'resolvePath', currentFile, filePath)
-      filePath = resolved || filePath
+      filePath = await this.call('contentImport', 'resolvePath', currentFile, filePath)
     } catch (e) {
       // best-effort: fall back to provided path
     }
@@ -1041,34 +816,13 @@ export default class Editor extends Plugin {
   }
 
   async highlight (position, filePath, highlightColor, opt = { focus: true, origin: undefined }) {
-    // Allow callers (e.g. debugger) to specify the import origin file so we can
-    // resolve the correct dependency version/path via resolutionIndex.
-    // Falls back to the current file when origin is not provided for backward compatibility.
+    filePath = filePath || this.currentFile
     try {
-      const currentFile = await this.call('fileManager', 'file')
-      const originPath = opt && opt.origin ? opt.origin : currentFile
-      
-      // Try resolution index with __sources__ + .raw_paths.json approach first
-      if (originPath) {
-        try {
-          const resolved = await this.call('resolutionIndex', 'resolveActualPath', originPath, filePath)
-          if (resolved) {
-            filePath = resolved
-          } else {
-            // Fall back to regular resolution
-            const fallback = await this.call('resolutionIndex', 'resolvePath', originPath, filePath)
-            filePath = fallback || filePath || this.currentFile
-          }
-        } catch (e) {
-          console.log('Resolution failed, using provided path:', e)
-          filePath = filePath || this.currentFile
-        }
-      } else {
-        filePath = filePath || this.currentFile
-      }
+      // the debugger gives the file which imports filePath, everything else is resolved from the current file
+      const origin = opt.origin || await this.call('fileManager', 'file')
+      filePath = await this.call('contentImport', 'resolvePath', origin, filePath)
     } catch (e) {
-      // best-effort: fall back to provided path or current file
-      filePath = filePath || this.currentFile
+      // best-effort: fall back to provided path
     }
 
     if (opt.focus) {

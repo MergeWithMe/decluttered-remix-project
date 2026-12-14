@@ -3,8 +3,6 @@ import { ICompilerApi, ConfigurationSettings, iSolJsonBinData } from '@remix-pro
 import { CompileTabLogic } from '../logic/compileTabLogic'
 export type onCurrentFileChanged = (fileName: string) => void
 
-//// SolidityScan Types
-
 export interface SolidityCompilerProps {
   api: ICompilerApi
 }
@@ -27,7 +25,7 @@ export interface CompilerContainerProps {
   setCompileErrors: (errors: Record<string, CompileErrors>) => void
   setBadgeStatus: (badgeStatus: Record<string, { key: string | number; title?: string; type?: string }>) => void
   // the compile results, rendered right under the Compile button
-  renderResults?: (opts: { compiling: boolean, via?: string, footer?: React.ReactNode }) => React.ReactNode
+  renderResults?: (opts: { compiling: boolean, via?: string }) => React.ReactNode
 }
 
 export interface ContractSelectionProps {

@@ -1,5 +1,3 @@
-// import { TEMPLATE_METADATA } from "@remix-ui/workspace"
-
 export const templatesRepository = [
   {
     name: "Generic",
@@ -8,13 +6,10 @@ export const templatesRepository = [
         displayName: 'Basic',
         description: 'The default project',
       },
-      { value: 'remixAiTemplate', tagList: ['AI'], displayName: 'RemixAI Template Generation', IsArtefact: true, description: 'AI generated workspace.',
-      }
     ]
   },
   {
     name: "OpenZeppelin",
-    hasOptions: true,
     items: [
       {
         value: "ozerc20",
@@ -267,95 +262,6 @@ export const templatesRepository = [
     ]
   },
   {
-    name: "Gnosis Safe",
-    items: [
-      { value: "gnosisSafeMultisig", tagList: ["Solidity"],
-        displayName: 'MultiSig Wallet',
-        description: 'Deploy or customize the Gnosis Safe MultiSig Wallet',
-      }
-    ]
-  },
-  {
-    name: "Circom ZKP",
-    items: [
-      { value: "semaphore", tagList: ["ZKP", "Circom"],
-        displayName: 'Semaphore',
-        description: 'Semaphore protocol for casting a message as a provable group member',
-      },
-      { value: "hashchecker", tagList: ["ZKP", "Circom"],
-        displayName: 'Hash Checker',
-        description: 'Hash checker Circom circuit',
-      },
-      { value: "rln", tagList: ["ZKP", "Circom"],
-        displayName: 'Rate-Limiting Nullifier',
-        description: 'Rate Limiting Nullifier Circom circuit',
-      },
-      { value: "ageVerifierCircom", tagList: ["ZKP", "Circom"],
-        displayName: 'Age Verifier',
-        description: 'Prove age >= minimum without revealing the actual age (Poseidon commitment + range check)',
-      },
-      { value: "sudokuCircom", tagList: ["ZKP", "Circom"],
-        displayName: 'ZK Sudoku',
-        description: 'Prove knowledge of a valid 9×9 Sudoku solution without revealing it',
-      },
-      { value: "merkleProofCircom", tagList: ["ZKP", "Circom"],
-        displayName: 'Merkle Inclusion Proof',
-        description: 'Prove a leaf is in a Merkle tree without revealing its position or path',
-      },
-      { value: "privateVotingCircom", tagList: ["ZKP", "Circom"],
-        displayName: 'Private Voting',
-        description: 'Anonymous on-chain voting — proves registration and prevents double voting',
-      },
-      { value: "tornadoCashCircom", tagList: ["ZKP", "Circom"],
-        displayName: 'Coin Mixer (Tornado pattern)',
-        description: 'Deposit/withdraw circuit that breaks the link between sender and recipient',
-      },
-    ]
-  },
-  {
-    name: "Noir ZKP",
-    items: [
-      { value: "multNr", tagList: ["ZKP", "Noir"],
-        displayName: 'Simple Multiplier',
-        description: 'A simple multiplier circuit',
-      },
-      /*
-      { value: "stealthDropNr", tagList: ["ZKP", "Noir"],
-        displayName: 'Stealth Drop',
-        description: 'Private airdrop using ECDSA, Merkle proofs and nullifiers',
-      },*/
-      { value: "rangeProofNr", tagList: ["ZKP", "Noir"],
-        displayName: 'Range Proof',
-        description: 'Prove a private value lies within public bounds without revealing it',
-      },
-      { value: "votingNr", tagList: ["ZKP", "Noir"],
-        displayName: 'Anonymous Voting',
-        description: 'Cast a verifiable vote using Pedersen commitments and nullifiers',
-      },
-      /*{ value: "recursiveNr", tagList: ["ZKP", "Noir"],
-        displayName: 'Recursive Proof',
-        description: "Inner circuit marked #[recursive] for Noir's native proof aggregation",
-      },*/
-      { value: "sudokuNr", tagList: ["ZKP", "Noir"],
-        displayName: 'ZK Sudoku',
-        description: 'Prove knowledge of a valid 4×4 Sudoku solution without revealing it',
-      },
-      /*{ value: "zkKYCNr", tagList: ["ZKP", "Noir"],
-        displayName: 'ZK KYC',
-        description: 'Selective credential disclosure — prove age and nationality without revealing personal data',
-      },*/
-    ]
-  },
-  {
-    name: "Uniswap V4",
-    items: [
-      { value: "uniswapV4Template",
-        displayName: 'Uniswap v4 Template',
-        description: 'Use a Uniswap hook',
-      }
-    ]
-  },
-  {
     name: 'DeFi Protocols',
     items: [
       {
@@ -428,11 +334,9 @@ export const templatesRepository = [
         tagList: ["Proxy", "Upgradeable", "Solidity"],
         description: 'All three proxy patterns: Transparent, UUPS, and Beacon with example implementations',
       },
-      { value: "accountAbstraction", displayName: 'Account Abstraction', IsArtefact: true, description: 'A repo about ERC-4337 and EIP-7702',
+      { value: "simpleEip7702", displayName: 'Simple EIP 7702', description: 'Pectra upgrade allowing externally owned accounts (EOAs) to run contract code.',
       },
-      { value: "simpleEip7702", displayName: 'Simple EIP 7702', IsArtefact: true, description: 'Pectra upgrade allowing externally owned accounts (EOAs) to run contract code.',
-      },
-      { value: "introToEIP7702", displayName: 'Intro to EIP-7702', IsArtefact: true, description: 'A contract for demoing EIP-7702',
+      { value: "introToEIP7702", displayName: 'Intro to EIP-7702', description: 'A contract for demoing EIP-7702',
       }
     ]
   },
@@ -467,210 +371,5 @@ export const templatesRepository = [
         description: 'Script for deploying a contract using the CREATE2 opcode',
       }
     ]
-  },
-  {
-    name: "Contract Verification",
-    items: [
-      {
-        value: "etherscanScripts",
-        displayName: 'Add Etherscan scripts',
-        description: 'Script for verifying a Contract in Etherscan',
-      },
-    ],
-  },
-  {
-    name: 'GitHub Actions',
-    items: [
-      { value: "runJsTestAction",
-        displayName: 'Mocha Chai Test Workflow',
-        description: 'Add files to run Mocha Chai test workflow in GitHub CI',
-      },
-      { value: "runSolidityUnittestingAction",
-        displayName: 'Solidity Test Workflow',
-        description: 'Add files to run Solidity unit test workflow in GitHub CI',
-      },
-      {
-        value: "runSlitherAction",
-        displayName: 'Slither Workflow',
-        description: 'Add files to run Slither security analysis in GitHub CI',
-      }
-    ],
-    IsArtefact: true
-  },
-  {
-    name: 'Chainlink CRE',
-    items: [
-      {
-        value: "creAIPredictionMarket",
-        displayName: 'AI Prediction Market',
-        tagList: ["Solidity", "Chainlink"],
-        description: 'CRE Bootcamp: Building AI-Powered Prediction Markets'
-      },
-      {
-        value: "creWorldCupPredictionMarket",
-        displayName: 'World Cup Prediction Market',
-        tagList: ["Solidity", "Chainlink"],
-        description: 'CRE Bootcamp: Building World Cup Prediction Markets'
-      }
-    ]
-  },
-  {
-    name: "Generic ZKP",
-    items: [
-      {
-        value: "sindriScripts",
-        tagList: ["ZKP"],
-        displayName: 'Add Sindri ZK scripts',
-        description: 'Use the Sindri API to compile and generate proofs',
-
-      },
-    ],
-  },
-  {
-    name: "Arkiv",
-    items: [
-      {
-        value: "arkivScripts",
-        tagList: ["Arkiv", "Web3"],
-        displayName: 'Add Arkiv scripts',
-        description: 'Store and retrieve wallet-owned, queryable data on the Arkiv Network',
-      },
-    ],
   }
 ]
-
-export const metadata = {
-  'breakthroughLabsUniswapv4Hooks': {
-    type: 'git',
-    url: 'https://github.com/Breakthrough-Labs/Uniswapv4Hooks',
-    branch: 'foundry_pure',
-    forceCreateNewWorkspace: true
-  },
-  'accountAbstraction': {
-    type: 'git',
-    url: 'https://github.com/eth-infinitism/account-abstraction',
-    branch: 'releases/v0.8',
-    forceCreateNewWorkspace: true
-  },
-  'uniswapV4Template': {
-    type: 'git',
-    url: 'https://github.com/Breakthrough-Labs/v4-template',
-    branch: 'main',
-    forceCreateNewWorkspace: true
-  },
-  'uniswapV4HookBookMultiSigSwapHook': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openPattern',
-    params: ['Uniswap-V4-HookBook-MultiSigSwapHook', true],
-    forceCreateNewWorkspace: true,
-    desktopCompatible: false,
-    disabled: true
-  },
-  'token-sale': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openContract',
-    params: ['token-sale'],
-    desktopCompatible: false
-  },
-  'simple-nft-sale': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openContract',
-    params: ['simple-nft-sale'],
-    desktopCompatible: false
-  },
-  'Azuki-ERC721A-NFT-Sale': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openContract',
-    params: ['Azuki-ERC721A-NFT-Sale'],
-    desktopCompatible: false
-  },
-  'Azuki-ERC721A-NFT-Sale-basic': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openContract',
-    params: ['Azuki-ERC721A-NFT-Sale-basic'],
-    desktopCompatible: false
-  },
-  'Azuki-ERC721A-ERC721A': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openContract',
-    params: ['Azuki-ERC721A-ERC721A'],
-    desktopCompatible: false
-  },
-  'token-staking-with-infinite-rewards': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openContract',
-    params: ['token-staking-with-infinite-rewards'],
-    desktopCompatible: false
-  },
-  'nft-staking-with-infinite-rewards': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openContract',
-    params: ['nft-staking-with-infinite-rewards'],
-    desktopCompatible: false
-  },
-  'basic-dao': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openContract',
-    params: ['basic-dao'],
-    desktopCompatible: false
-  },
-  'soulbound-nft': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openContract',
-    params: ['soulbound-nft'],
-    desktopCompatible: false
-  },
-  'multi-collection-nft-with-burnable-nfts-and-pausable-transfers': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openContract',
-    params: ['multi-collection-nft-with-burnable-nfts-and-pausable-transfers'],
-    desktopCompatible: false
-  },
-  'OpenSea-Seaport': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openProtocol',
-    params: ['OpenSea-Seaport'],
-    desktopCompatible: false
-  },
-  'Ethereum-Name-Service': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openProtocol',
-    params: ['Ethereum-Name-Service'],
-    desktopCompatible: false
-  },
-  'Umbra-Cash': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openProtocol',
-    params: ['Umbra-Cash'],
-    desktopCompatible: false
-  },
-  'Aave-V3': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openProtocol',
-    params: ['Aave-V3'],
-    desktopCompatible: false
-  },
-  'ChainLink': {
-    type: 'plugin',
-    name: 'cookbookdev',
-    endpoint: 'openProtocol',
-    params: ['ChainLink'],
-    desktopCompatible: false
-  }
-}
-

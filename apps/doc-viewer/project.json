@@ -3,12 +3,13 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/doc-viewer/src",
   "projectType": "application",
-  "implicitDependencies": [
-  ],
+  "implicitDependencies": [],
   "targets": {
     "build": {
       "executor": "@nrwl/webpack:webpack",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{options.outputPath}"
+      ],
       "defaultConfiguration": "development",
       "options": {
         "compiler": "babel",
@@ -26,23 +27,21 @@
         "webpackConfig": "apps/doc-viewer/webpack.config.js"
       },
       "configurations": {
-        "development": {
-        },
+        "development": {},
         "production": {
-          "fileReplacements": [
-            {
-              "replace": "apps/doc-viewer/src/environments/environment.ts",
-              "with": "apps/doc-viewer/src/environments/environment.prod.ts"
-            }
-          ]
+          "sourceMap": false
         }
       }
     },
     "lint": {
       "executor": "@nrwl/linter:eslint",
-      "outputs": ["{options.outputFile}"],
+      "outputs": [
+        "{options.outputFile}"
+      ],
       "options": {
-        "lintFilePatterns": ["apps/doc-viewer/**/*.ts"],
+        "lintFilePatterns": [
+          "apps/doc-viewer/**/*.ts"
+        ],
         "eslintConfig": "apps/doc-viewer/.eslintrc"
       }
     },

@@ -59,7 +59,7 @@ registry.setRoyaltyOverride(collectionAddress, creatorAddress, 500) // 5%
 (address recipient, uint256 amount) = registry.getRoyaltyInfo(collection, tokenId, salePrice)
 ```
 
-This is the pattern used by the [Manifold Royalty Registry](https://royaltyregistry.xyz), which OpenSea, Blur, and Foundation consult as a fallback.
+This is the pattern used by the Manifold Royalty Registry, which OpenSea, Blur, and Foundation consult as a fallback.
 
 ## Production Examples
 

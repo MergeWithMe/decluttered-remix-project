@@ -2,8 +2,6 @@ import { ElectronBasePlugin, ElectronBasePluginClient } from "@remixproject/plug
 
 import { Profile } from "@remixproject/plugin-utils";
 import { readConfig, writeConfig } from "../utils/config";
-import { app, utilityProcess } from "electron";
-import path from "path";
 
 const profile: Profile = {
   displayName: 'electronconfig',

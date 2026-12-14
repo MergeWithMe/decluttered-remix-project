@@ -20,25 +20,9 @@ export class FoundryProvider extends AbstractProvider {
   body(): JSX.Element {
     return (
       <div>
-        {' '}
         <FormattedMessage id="udapp.foundryProviderText1" />
-        <div className="p-1 ps-3">
-          <b>curl -L https://foundry.paradigm.xyz | bash</b>
-        </div>
-        <div className="p-1 ps-3">
+        <div className="p-1 ps-3 pb-4">
           <b>anvil --steps-tracing</b>
-        </div>
-        <div className="pt-2 pb-4">
-          <FormattedMessage
-            id="udapp.foundryProviderText2"
-            values={{
-              a: (chunks) => (
-                <a href="https://github.com/foundry-rs/foundry" target="_blank">
-                  {chunks}
-                </a>
-              )
-            }}
-          />
         </div>
         <div>Anvil JSON-RPC Endpoint:</div>
       </div>

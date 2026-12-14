@@ -2,6 +2,7 @@ import { Plugin } from '@remixproject/engine'
 import { AppModal, AlertModal, ModalTypes } from '@remix-ui/app'
 import type { Blockchain } from 'apps/remix-ide/src/blockchain/blockchain' // eslint-disable-line
 import { JsonRpcProvider } from 'ethers'
+import { assertLocalUrl, isLocalUrl, LOCAL_ONLY_MESSAGE } from '@remix-project/remix-lib'
 
 export type JsonDataRequest = {
   id: number
@@ -67,17 +68,7 @@ export abstract class AbstractProvider extends Plugin implements IProvider {
           cancelLabel: 'Cancel',
           validationFn: (value) => {
             if (!value) return { valid: false, message: 'value is empty' }
-            if (value.startsWith('https://') || value.startsWith('http://')) {
-              return {
-                valid: true,
-                message: ''
-              }
-            } else {
-              return {
-                valid: false,
-                message: 'the provided value should contain the protocol ( e.g starts with http:// or https:// )'
-              }
-            }
+            return isLocalUrl(value) ? { valid: true, message: '' } : { valid: false, message: LOCAL_ONLY_MESSAGE }
           },
           okFn: (value: string) => {
             setTimeout(() => resolve(value), 0)
@@ -93,7 +84,7 @@ export abstract class AbstractProvider extends Plugin implements IProvider {
         this.call('notification', 'modal', modalContent)
       })
     })()
-    this.provider = new JsonRpcProvider(this.nodeUrl)
+    this.provider = new JsonRpcProvider(assertLocalUrl(this.nodeUrl))
     return {
       nodeUrl: this.nodeUrl
     }

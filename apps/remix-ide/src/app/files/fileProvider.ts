@@ -1,6 +1,5 @@
 'use strict'
 
-import { CompilerImports } from '@remix-project/core-plugin'
 import EventManager from 'events'
 import { Storage } from '@remix-project/remix-lib'
 import pathModule from 'path'
@@ -9,13 +8,11 @@ export default class FileProvider {
   event: any
   type: any
   providerExternalsStorage: any
-  externalFolders: string[]
   reverseKey: string
   constructor (name) {
     this.event = new EventManager()
     this.type = name
     this.providerExternalsStorage = new Storage('providerExternals:')
-    this.externalFolders = [this.type + '/swarm', this.type + '/ipfs', this.type + '/github', this.type + '/gists', this.type + '/https']
     this.reverseKey = this.type + '-reverse-'
   }
 
@@ -25,20 +22,6 @@ export default class FileProvider {
     this.providerExternalsStorage.set(this.reverseKey + url, path)
   }
 
-  removeNormalizedName (path) {
-    const value = this.providerExternalsStorage.get(path)
-    this.providerExternalsStorage.remove(path)
-    this.providerExternalsStorage.remove(this.reverseKey + value)
-  }
-
-  normalizedNameExists (path) {
-    return this.providerExternalsStorage.exists(path)
-  }
-
-  getNormalizedName (path) {
-    return this.providerExternalsStorage.get(path)
-  }
-
   getPathFromUrl (url) {
     return this.providerExternalsStorage.get(this.reverseKey + url)
   }
@@ -46,31 +29,6 @@ export default class FileProvider {
   getUrlFromPath (path) {
     if (!path.startsWith(this.type)) path = this.type + '/' + path
     return this.providerExternalsStorage.get(path)
-  }
-
-  isExternalFolder (path) {
-    return this.externalFolders.includes(path)
-  }
-
-  async discardChanges (path, toastCb, modalCb) {
-    this.remove(path)
-    const compilerImport = new CompilerImports()
-    this.providerExternalsStorage.keys().map(value => {
-      if (value.indexOf(path) === 0) {
-        compilerImport.import(
-          this.getNormalizedName(value),
-          true,
-          (loadingMsg) => { toastCb(loadingMsg) },
-          async (error, content, cleanUrl, type, url) => {
-            if (error) {
-              modalCb(error)
-            } else {
-              await this.addExternal(type + '/' + cleanUrl, content, url)
-            }
-          }
-        )
-      }
-    })
   }
 
   async exists (path) {
@@ -273,12 +231,10 @@ export default class FileProvider {
   }
 
   async resolveDirectory (path, cb) {
-    const startTime = Date.now()
     path = this.removePrefix(path)
     if (path.indexOf('/') !== 0) path = '/' + path
     try {
       const files = await (window as any).remixFileSystem.readdir(path)
-      // console.log(`Resolved directory ${path} in ${Date.now() - startTime}ms`, files)
       const ret = {}
       if (files) {
         for (let element of files) {

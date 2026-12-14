@@ -12,14 +12,13 @@ const pluginProfile = {
   name: 'templateexplorermodal',
   displayName: 'Template Explorer Modal',
   description: 'Template Explorer Modal',
-  methods: ['addArtefactsToWorkspace', 'updateTemplateExplorerInFileMode', 'importFromExternal', 'resetIpfsMode', 'resetFileMode', 'importFromHttps', 'resetHttpsMode'],
+  methods: ['addArtefactsToWorkspace', 'updateTemplateExplorerInFileMode', 'resetFileMode'],
   events: [],
   maintainedBy: 'Remix',
   kind: 'templateexplorermodal',
   location: 'none',
   version: packageJson.version,
-  permission: true,
-  documentation: ''
+  permission: true
 }
 
 export class TemplateExplorerModalPlugin extends Plugin {
@@ -28,8 +27,6 @@ export class TemplateExplorerModalPlugin extends Plugin {
   event: EventEmitter
   appStateDispatch: any
   fileMode: boolean
-  ipfsMode: boolean
-  httpImportMode: boolean
 
   constructor() {
     super(pluginProfile)
@@ -38,8 +35,6 @@ export class TemplateExplorerModalPlugin extends Plugin {
     this.dispatch = () => { }
     this.event = new EventEmitter()
     this.fileMode = false
-    this.ipfsMode = false
-    this.httpImportMode = false
   }
 
   async onActivation(): Promise<void> {
@@ -65,27 +60,6 @@ export class TemplateExplorerModalPlugin extends Plugin {
     this.renderComponent()
   }
 
-  resetIpfsMode() {
-    this.ipfsMode = false
-    this.renderComponent()
-  }
-
-  resetHttpsMode() {
-    this.httpImportMode = false
-    this.renderComponent()
-  }
-
-  importFromExternal(ipfsMode: boolean) {
-    if (this.ipfsMode === ipfsMode) return
-    this.ipfsMode = ipfsMode
-    this.renderComponent()
-  }
-
-  importFromHttps(httpImportMode: boolean) {
-    if (this.httpImportMode === httpImportMode) return
-    this.httpImportMode = httpImportMode
-    this.renderComponent()
-  }
   onDeactivation(): void {
 
   }
@@ -110,15 +84,13 @@ export class TemplateExplorerModalPlugin extends Plugin {
   renderComponent() {
     this.dispatch({
       ...this,
-      ipfsMode: this.ipfsMode,
-      fileMode: this.fileMode,
-      httpImportMode: this.httpImportMode,
+      fileMode: this.fileMode
     })
   }
 
   updateComponent(state: any) {
     return (
-      <TemplateExplorerProvider fileMode={state.fileMode} plugin={state} ipfsMode={state.ipfsMode} httpImportMode={state.httpImportMode} />
+      <TemplateExplorerProvider fileMode={state.fileMode} plugin={state} />
     )
   }
 }

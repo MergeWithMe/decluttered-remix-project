@@ -1,12 +1,11 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { gitUIPanels } from '../../types'
-import GitUIButton from '../buttons/gituibutton'
 import { FormattedMessage } from 'react-intl'
 
 export const Setup = ({ callback }) => {
 
   const startSettingUp = () => {
-    callback(gitUIPanels.GITHUB)
+    callback(gitUIPanels.SETUP)
   }
 
   return (

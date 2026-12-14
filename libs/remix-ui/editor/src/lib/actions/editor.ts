@@ -2,7 +2,10 @@
 import { Registry } from '@remix-project/remix-lib';
 import { monacoTypes } from '@remix-ui/editor';
 import { commitChange } from '@remix-ui/git';
-import { collabModelGuard } from '../swarm-collab/monacoBinding';
+import { scaleTextSize } from '@remix-ui/helper';
+
+export const EDITOR_FONT_SIZE = 14
+
 export interface Action {
   type: string;
   payload: Record<string, any>
@@ -56,7 +59,7 @@ export const reducerActions = (models = initialState, action: Action) => {
     const uri = action.payload.uri
     const value = action.payload.value
     const model = models[uri]?.model
-    if (model && !collabModelGuard.interceptSetValue(uri, value)) {
+    if (model) {
       model.setValue(value)
     }
     return models
@@ -116,6 +119,11 @@ export const reducerActions = (models = initialState, action: Action) => {
     const wrap = action.payload.wrap
     editors.map(editor =>
       editor.updateOptions({ wordWrap: wrap ? 'on' : 'off' }))
+    return models
+  }
+  case 'SET_TEXT_SIZE': {
+    if (!editors) return models
+    editors.map(editor => editor.updateOptions({ fontSize: scaleTextSize(EDITOR_FONT_SIZE) }))
     return models
   }
   }
@@ -204,6 +212,15 @@ export const reducerListener = (plugin, dispatch, monaco, editors: any[], events
     dispatch({
       type: 'SET_FONTSIZE',
       payload: { size },
+      monaco,
+      editors
+    })
+  })
+
+  plugin.on('settings', 'textSizeChanged', () => {
+    dispatch({
+      type: 'SET_TEXT_SIZE',
+      payload: {},
       monaco,
       editors
     })

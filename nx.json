@@ -27,19 +27,16 @@
   },
   "tasksRunnerOptions": {
     "default": {
-      "runner": "@nrwl/nx-cloud",
+      "runner": "nx/tasks-runners/default",
       "options": {
         "cacheableOperations": [
           "build",
           "test",
-          "lint",
-          "e2e"
+          "lint"
         ],
-  "accessToken": "env:NX_CLOUD_ACCESS_TOKEN",
         "runtimeCacheInputs": [
           "node -v",
           "yarn -v",
-          "echo $WALLET_CONNECT_PROJECT_ID",
           "echo $NX_DESKTOP_FROM_DIST"
         ]
       }
@@ -48,19 +45,24 @@
   "targetDefaults": {
     "build": {
       "cache": true,
-      "inputs": ["default", "^default"]
+      "inputs": [
+        "default",
+        "^default"
+      ]
     },
     "test": {
       "cache": true,
-      "inputs": ["default", "^production"]
+      "inputs": [
+        "default",
+        "^production"
+      ]
     },
     "lint": {
       "cache": true,
-      "inputs": ["default", "{workspaceRoot}/.eslintrc.json"]
-    },
-    "e2e": {
-      "cache": true,
-      "inputs": ["default", "^default"]
+      "inputs": [
+        "default",
+        "{workspaceRoot}/.eslintrc.json"
+      ]
     }
   },
   "defaultBase": "master",

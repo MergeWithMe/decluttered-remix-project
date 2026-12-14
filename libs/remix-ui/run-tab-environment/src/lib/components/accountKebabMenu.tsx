@@ -12,7 +12,6 @@ interface AccountKebabMenuProps {
   onRenameAccount?: (account: Account) => void
   onNewAccount?: () => void
   onGeneratePrivateKey?: () => void
-  onCreateSmartAccount?: (account: Account) => void
   onAuthorizeDelegation?: (account: Account) => void
   onSignUsingAccount?: (account: Account) => void
   onDeleteAccount?: (account: Account) => void
@@ -46,7 +45,6 @@ export const AccountKebabMenu: React.FC<AccountKebabMenuProps> = ({
   onRenameAccount,
   onNewAccount,
   onGeneratePrivateKey,
-  onCreateSmartAccount,
   onAuthorizeDelegation,
   onSignUsingAccount,
   onDeleteAccount
@@ -73,13 +71,6 @@ export const AccountKebabMenu: React.FC<AccountKebabMenuProps> = ({
       icon: 'fas fa-key',
       color: 'var(--bs-body-color)',
       onClick: () => onGeneratePrivateKey()
-    },
-    onCreateSmartAccount && {
-      id: 'createSmartAccount',
-      label: intl.formatMessage({ id: 'udapp.createSmartAccountMenuItem' }),
-      icon: 'fas fa-plus',
-      color: 'var(--bs-body-color)',
-      onClick: () => onCreateSmartAccount(account)
     },
     onAuthorizeDelegation && {
       id: 'authorizeDelegation',

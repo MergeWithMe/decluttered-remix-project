@@ -1,4 +1,4 @@
-import { TemplateExplorerWizardAction, WizardStep } from '../types/template-explorer-types'
+import { TemplateExplorerWizardAction } from '../types/template-explorer-types'
 
 type ActionWithPayload = { type: TemplateExplorerWizardAction, payload?: any }
 export interface TemplateExplorerStrategy {
@@ -34,27 +34,6 @@ export class WizardStrategy implements TemplateExplorerStrategy {
 
   activateScreen(dispatch: (action: ActionWithPayload) => void) {
     dispatch({ type: TemplateExplorerWizardAction.SET_WIZARD_STEP, payload: 'wizard' })
-  }
-}
-
-export class CookbookStrategy implements TemplateExplorerStrategy {
-
-  activateScreen(dispatch: (action: ActionWithPayload) => void) {
-    dispatch({ type: TemplateExplorerWizardAction.SET_WIZARD_STEP, payload: 'cookbook' })
-  }
-}
-
-export class GenAiStrategy implements TemplateExplorerStrategy {
-
-  activateScreen(dispatch: (action: ActionWithPayload) => void) {
-    dispatch({ type: TemplateExplorerWizardAction.SET_WIZARD_STEP, payload: 'genAI' })
-  }
-}
-
-export class BasicStrategy implements TemplateExplorerStrategy {
-
-  activateScreen(dispatch: (action: ActionWithPayload) => void) {
-    dispatch({ type: TemplateExplorerWizardAction.SET_WIZARD_STEP, payload: 'basic' })
   }
 }
 

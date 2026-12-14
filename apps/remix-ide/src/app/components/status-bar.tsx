@@ -8,13 +8,12 @@ import { RemixUIStatusBar } from '@remix-ui/statusbar'
 import { FilePanelType } from '@remix-ui/workspace'
 import { VerticalIcons } from './vertical-icons'
 import { CustomRemixApi } from '@remix-api'
-import { AppAction } from '@remix-ui/app'
 
 const statusBarProfile: PluginProfile = {
   name: 'statusBar',
   displayName: 'Status Bar',
   description: 'Remix Web3 status bar panel',
-  methods: ['isAIActive'],
+  methods: [],
   version: packageJson.version,
 }
 
@@ -24,10 +23,6 @@ export class StatusBar extends Plugin<any, CustomRemixApi> implements StatusBarI
   filePanelPlugin: FilePanelType
   verticalIcons: VerticalIcons
   dispatch: React.Dispatch<any> = () => { }
-  appStateDispatch: React.Dispatch<AppAction> = () => { }
-  currentWorkspaceName: string = ''
-  isGitRepo: boolean = false
-  isAiActive: boolean = false
   constructor(filePanel: FilePanelType, veritcalIcons: VerticalIcons) {
     super(statusBarProfile)
     this.filePanelPlugin = filePanel
@@ -35,62 +30,14 @@ export class StatusBar extends Plugin<any, CustomRemixApi> implements StatusBarI
     this.events = new EventEmitter()
     this.htmlElement = document.createElement('div')
     this.htmlElement.setAttribute('id', 'status-bar')
-    this.filePanelPlugin
-  }
-
-  async isWorkspaceAGitRepo() {
-    const isGit = await this.call('fileManager', 'isGitRepo')
-    if (!isGit) return
-    this.isGitRepo = true
-    this.renderComponent()
-  }
-
-  async setCurrentGitWorkspaceName() {
-    if (!this.isGitRepo) return
-    const workspaceName = localStorage.getItem('currentWorkspace')
-    workspaceName && workspaceName.length > 0 ? this.currentWorkspaceName = workspaceName : this.currentWorkspaceName = 'unknown'
-    this.renderComponent()
-  }
-
-  async isAIActive() {
-    let aiActive
-    this.on('settings', 'copilotChoiceUpdated', async (isChecked) => {
-      aiActive = isChecked
-      this.isAiActive = isChecked
-    })
-    this.renderComponent()
-    return aiActive
   }
 
   onActivation(): void {
-    this.on('filePanel', 'workspaceInitializationCompleted', async () => {
-      const isGit = await this.call('fileManager', 'isGitRepo')
-      if (!isGit) return
-      const workspaceName = localStorage.getItem('currentWorkspace')
-      workspaceName && workspaceName.length > 0 ? this.currentWorkspaceName = workspaceName : this.currentWorkspaceName = ''
-    })
-    this.on('filePanel', 'switchToWorkspace', async (workspace: string) => {
-      await this.isWorkspaceAGitRepo()
-      if (!this.isGitRepo) {
-        this.currentWorkspaceName = 'Not a git repo'
-        return
-      }
-      const workspaceName = localStorage.getItem('currentWorkspace')
-      workspaceName && workspaceName.length > 0 ? this.currentWorkspaceName = workspaceName : this.currentWorkspaceName = 'error'
-    })
-    this.on('settings', 'copilotChoiceChanged', (isAiActive: boolean) => {
-      this.isAiActive = isAiActive
-    })
-
     this.renderComponent()
   }
 
   setDispatch(dispatch: React.Dispatch<any>) {
     this.dispatch = dispatch
-  }
-
-  setAppStateDispatch(appStateDispatch: React.Dispatch<AppAction>) {
-    this.appStateDispatch = appStateDispatch
   }
 
   renderComponent() {
@@ -106,7 +53,7 @@ export class StatusBar extends Plugin<any, CustomRemixApi> implements StatusBarI
   render() {
     return (
       <div data-id="status-bar-container">
-        <PluginViewWrapper useAppContext={true} plugin={this} />
+        <PluginViewWrapper plugin={this} />
       </div>
     )
   }

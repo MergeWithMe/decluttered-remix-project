@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react' // eslint-disable-line
+import React from 'react' // eslint-disable-line
 import { FormattedMessage } from 'react-intl'
 import { Registry } from '@remix-project/remix-lib'
 
@@ -53,9 +53,7 @@ const TerminalWelcomeMessage = ({ packageJson, storage }) => {
       </div>
       <ul className="ms-0 me-4">
         <li key="ethers-console">
-          <a target="_blank" href="https://docs.ethers.io">
-            ethers.js
-          </a>{' '}
+          ethers.js
         </li>
       </ul>
       <div>

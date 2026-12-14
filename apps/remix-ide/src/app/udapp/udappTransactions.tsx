@@ -6,7 +6,7 @@ const profile = {
   name: 'udappTransactions',
   displayName: 'Transactions Recorder',
   description: 'Manages the UI and state for transaction recording',
-  methods: ['getUI', 'getTransactionRecorderCount', 'runScenario'],
+  methods: ['getUI', 'runScenario'],
   events: ['transactionRecorderUpdated']
 }
 
@@ -36,10 +36,6 @@ export class TransactionsPlugin extends Plugin {
   clearGetters() {
     this.getWidgetState = null
     this._getDispatch = null
-  }
-
-  getTransactionRecorderCount() {
-    return this.getWidgetState()?.recorderData.journal.length || 0
   }
 
   async runScenario(scenarioPath: string) {

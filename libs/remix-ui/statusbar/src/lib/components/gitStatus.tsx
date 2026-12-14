@@ -1,19 +1,16 @@
-import React, { useEffect, Dispatch, useState, useContext } from 'react'
+import React, { useContext } from 'react'
 // eslint-disable-next-line @nrwl/nx/enforce-module-boundaries
 import { StatusBar } from 'apps/remix-ide/src/app/components/status-bar'
 import '../../css/statusbar.css'
 import { CustomTooltip } from '@remix-ui/helper'
 import { AppContext } from '@remix-ui/app'
-import { trackMatomoEvent } from '@remix-api'
 import { FormattedMessage, useIntl } from 'react-intl'
 
 export interface GitStatusProps {
   plugin: StatusBar
-  gitBranchName: string
-  setGitBranchName: Dispatch<React.SetStateAction<string>>
 }
 
-export default function GitStatus({ plugin, gitBranchName, setGitBranchName }: GitStatusProps) {
+export default function GitStatus({ plugin }: GitStatusProps) {
   const appContext = useContext(AppContext)
   const intl = useIntl()
 
@@ -23,7 +20,6 @@ export default function GitStatus({ plugin, gitBranchName, setGitBranchName }: G
 
   const initializeNewGitRepo = async () => {
     await plugin.call('dgit', 'init')
-    trackMatomoEvent(plugin, { category: 'statusBar', action: 'initNewRepo', isClick: true });
   }
 
   if (!appContext.appState.canUseGit) return null

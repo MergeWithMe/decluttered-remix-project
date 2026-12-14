@@ -175,10 +175,6 @@ export default class RemixDProvider extends FileProvider {
       })
   }
 
-  isExternalFolder (path) {
-    return false
-  }
-
   removePrefix (path) {
     path = path.indexOf(this.type) === 0 ? path.replace(this.type, '') : path
     if (path[0] === '/') return path.substring(1)

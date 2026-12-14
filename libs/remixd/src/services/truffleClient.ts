@@ -72,7 +72,7 @@ export class TruffleClient extends PluginClient {
         return reject(new Error(errMsg))
       }
       const cmd = `truffle compile --config ${configPath}`
-      const options = { cwd: this.currentSharedFolder, shell: true }
+      const options = { cwd: this.currentSharedFolder, shell: true, env: utils.offlineEnvironment() }
       const child = spawn(cmd, options)
       let result = ''
       let error = ''

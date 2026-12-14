@@ -1,18 +1,3 @@
 {
-  "statusbar.didYouKnow": "Did you know?",
-  "statusbar.connectedToDesktop": "Connected to the desktop application",
-  "statusbar.connectedToBrowser": "Connected to browser",
-  "statusbar.connectedToMetamask": "Connected to Metamask",
-  "statusbar.alreadyConnectedError": "Error: you are already connected to the desktop application in another tab or window",
-  "statusbar.waitingForDesktop": "Waiting for the desktop application to connect...",
-  "statusbar.disableRemixAICopilot": "Disable RemixAI Copilot",
-  "statusbar.enableRemixAICopilot": "Enable RemixAI Copilot. Switch to .sol file to try it.",
-  "statusbar.remixAICopilotDisabled": "RemixAI Copilot (disabled)",
-  "statusbar.remixAICopilotEnabled": "RemixAI Copilot (enabled)",
-  "statusbar.initializeAsGitRepo": "Initialize as git repo",
-  "statusbar.scamAlerts": "Scam Alerts",
-  "statusbar.securityScan.scanning": "Scanning {name} for security issues…",
-  "statusbar.securityScan.clear": "{name}: no major issues found",
-  "statusbar.securityScan.issues": "{name}: {count, plural, =0 {possible issues} one {# possible issue} other {# possible issues}}",
-  "statusbar.securityScan.open": "Show the scan results"
+  "statusbar.initializeAsGitRepo": "Initialize as git repo"
 }

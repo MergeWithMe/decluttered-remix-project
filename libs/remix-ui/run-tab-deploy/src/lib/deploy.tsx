@@ -1,5 +1,4 @@
 import React, { useEffect, useReducer, useState } from 'react'
-import { isMonadCurrency, isMonadSpec, monadVmLabel } from '@remix-project/remix-monad'
 import { DeployAppContext } from './contexts'
 import { deployInitialState, deployReducer } from './reducers'
 import DeployPortraitView from './widgets/deployPortraitView'
@@ -16,7 +15,6 @@ function DeployWidget({ plugin }: DeployWidgetProps) {
   const widgetInitializer = plugin.getWidgetState ? plugin.getWidgetState() : null
   const [widgetState, dispatch] = useReducer(deployReducer, widgetInitializer || deployInitialState)
   const [themeQuality, setThemeQuality] = useState<string>('dark')
-  const [isMonad, setIsMonad] = useState(false)
 
   useEffect(() => {
     if (plugin.setStateGetter) {
@@ -50,14 +48,6 @@ function DeployWidget({ plugin }: DeployWidgetProps) {
 
     plugin.on('solidity', 'compilationFinished', (file, source, languageVersion, data, input) => broadcastCompilationResult('remix', { file, source, languageVersion, data, input }, plugin, dispatch))
 
-    plugin.on('vyper', 'compilationFinished', (file, source, languageVersion, data) => broadcastCompilationResult('vyper', { file, source, languageVersion, data }, plugin, dispatch))
-
-    plugin.on('lexon', 'compilationFinished', (file, source, languageVersion, data) => broadcastCompilationResult('lexon', { file, source, languageVersion, data }, plugin, dispatch))
-
-    plugin.on('yulp', 'compilationFinished', (file, source, languageVersion, data) => broadcastCompilationResult('yulp', { file, source, languageVersion, data }, plugin, dispatch))
-
-    plugin.on('nahmii-compiler', 'compilationFinished', (file, source, languageVersion, data) => broadcastCompilationResult('nahmii', { file, source, languageVersion, data }, plugin, dispatch))
-
     plugin.on('hardhat', 'compilationFinished', (file, source, languageVersion, data) => broadcastCompilationResult('hardhat', { file, source, languageVersion, data }, plugin, dispatch))
 
     plugin.on('foundry', 'compilationFinished', (file, source, languageVersion, data) => broadcastCompilationResult('foundry', { file, source, languageVersion, data }, plugin, dispatch))
@@ -90,32 +80,21 @@ function DeployWidget({ plugin }: DeployWidgetProps) {
 
     plugin.on('blockchain', 'networkStatus', async ({ error, network }: any) => {
       if (error) {
-        setIsMonad(false)
         const netUI = 'can\'t detect network'
 
         return dispatch({ type: 'SET_DETECTED_NETWORK', payload: netUI })
       }
       const networkProvider = await plugin.call('udappEnv', 'getSelectedProvider')
-      const isVM = networkProvider.startsWith('vm') ? true : false
-      const fork = isVM ? await plugin.call('blockchain', 'getCurrentFork') : undefined
-      const monad = isMonadSpec(fork)
-      // value units follow the native currency, which a connected Monad network reports as well.
-      setIsMonad(isMonadCurrency(network.networkNativeCurrency))
+      const isVM = networkProvider.startsWith('vm')
       // For forked VM states (vm-fs-*), remove the vm-fs- prefix to show just the state name
       // For regular VM states (vm-*), remove the vm- prefix to show the fork name
       const vmName = networkProvider?.startsWith('vm-fs-')
         ? networkProvider.replace('vm-fs-', '')
         : networkProvider?.replace('vm-', '')
-      const netUI = !isVM ? `${network.name} (${network.id || '-'}) network` : monad ? monadVmLabel(fork) : `Remix VM ${vmName}`
+      const netUI = !isVM ? `${network.name} (${network.id || '-'}) network` : `Remix VM ${vmName}`
 
       dispatch({ type: 'SET_DETECTED_NETWORK', payload: netUI })
     })
-
-    // plugin.on('manager', 'pluginDeactivated', (plugin: Plugin) => {
-    //   if (plugin.name === 'remixd') {
-    //     dispatch(setRemixDActivated(false))
-    //   }
-    // })
 
     // Cleanup function to remove event listeners when component unmounts
     return () => {
@@ -123,10 +102,6 @@ function DeployWidget({ plugin }: DeployWidgetProps) {
       plugin.off('editor', 'contentChanged')
       plugin.off('fileManager', 'fileClosed')
       plugin.off('solidity', 'compilationFinished')
-      plugin.off('vyper', 'compilationFinished')
-      plugin.off('lexon', 'compilationFinished')
-      plugin.off('yulp', 'compilationFinished')
-      plugin.off('nahmii-compiler', 'compilationFinished')
       plugin.off('hardhat', 'compilationFinished')
       plugin.off('foundry', 'compilationFinished')
       plugin.off('truffle', 'compilationFinished')
@@ -137,11 +112,10 @@ function DeployWidget({ plugin }: DeployWidgetProps) {
   }, [])
 
   return (
-    <DeployAppContext.Provider value={{ widgetState, dispatch, plugin, themeQuality, isMonad }}>
+    <DeployAppContext.Provider value={{ widgetState, dispatch, plugin, themeQuality }}>
       <DeployPortraitView />
     </DeployAppContext.Provider>
   )
 }
 
 export default DeployWidget
-

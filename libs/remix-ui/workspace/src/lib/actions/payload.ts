@@ -1,15 +1,15 @@
 import { fileDecoration } from '@remix-ui/file-decorators'
-import { branch } from '@remix-ui/git';
-import { Action, ActionPayloadTypes, FileTree, WorkspaceElement, action } from '../types'
+import { branch } from '@remix-ui/git'
+import { Action, FileTree, WorkspaceElement, WorkspaceMetadata, action } from '../types'
 
-export const setCurrentWorkspace = (workspace: { name: string; isGitRepo: boolean; }): Action<'SET_CURRENT_WORKSPACE'> => {
+export const setCurrentWorkspace = (workspace: WorkspaceMetadata): Action<'SET_CURRENT_WORKSPACE'> => {
   return {
     type: 'SET_CURRENT_WORKSPACE',
     payload: workspace
   }
 }
 
-export const setWorkspaces = (workspaces: { name: string; isGitRepo: boolean; }[]): Action<'SET_WORKSPACES'> => {
+export const setWorkspaces = (workspaces: WorkspaceMetadata[]): Action<'SET_WORKSPACES'> => {
   return {
     type: 'SET_WORKSPACES',
     payload: workspaces
@@ -128,7 +128,7 @@ export const createWorkspaceRequest = (): Action<'CREATE_WORKSPACE_REQUEST'> => 
   }
 }
 
-export const createWorkspaceSuccess = (workspaceName: ActionPayloadTypes['CREATE_WORKSPACE_SUCCESS']): Action<'CREATE_WORKSPACE_SUCCESS'> => {
+export const createWorkspaceSuccess = (workspaceName: WorkspaceMetadata): Action<'CREATE_WORKSPACE_SUCCESS'> => {
   return {
     type: 'CREATE_WORKSPACE_SUCCESS',
     payload: workspaceName
@@ -253,28 +253,14 @@ export const setFileDecorationSuccess = (items: fileDecoration[]): Action<'SET_F
     payload: items
   }
 }
-export const cloneRepositoryRequest = (): Action<'CLONE_REPOSITORY_REQUEST'> => {
+export const setSwitchingBranch = (isSwitching: boolean): Action<'SET_SWITCHING_BRANCH'> => {
   return {
-    type: 'CLONE_REPOSITORY_REQUEST',
-    payload: null
+    type: 'SET_SWITCHING_BRANCH',
+    payload: isSwitching
   }
 }
 
-export const cloneRepositorySuccess = (): Action<'CLONE_REPOSITORY_SUCCESS'> => {
-  return {
-    type: 'CLONE_REPOSITORY_SUCCESS',
-    payload: null
-  }
-}
-
-export const cloneRepositoryFailed = (): Action<'CLONE_REPOSITORY_FAILED'> => {
-  return {
-    type: 'CLONE_REPOSITORY_FAILED',
-    payload: null
-  }
-}
-
-export const setCurrentWorkspaceBranches = (branches?: { remote: any, name: string }[]): Action<'SET_CURRENT_WORKSPACE_BRANCHES'> => {
+export const setCurrentWorkspaceBranches = (branches?: branch[]): Action<'SET_CURRENT_WORKSPACE_BRANCHES'> => {
   return {
     type: 'SET_CURRENT_WORKSPACE_BRANCHES',
     payload: branches
@@ -292,20 +278,6 @@ export const setCurrentWorkspaceIsGitRepo = (isRepo: boolean): Action<'SET_CURRE
   return {
     type: 'SET_CURRENT_WORKSPACE_IS_GITREPO',
     payload: isRepo
-  }
-}
-
-export const setCurrentWorkspaceHasGitSubmodules = (hasGitSubmodules: boolean): Action<'SET_CURRENT_WORKSPACE_HAS_GIT_SUBMODULES'> => {
-  return {
-    type: 'SET_CURRENT_WORKSPACE_HAS_GIT_SUBMODULES',
-    payload: hasGitSubmodules
-  }
-}
-
-export const setGitConfig = (config: {username: string, token: string, email: string}): Action<'SET_GIT_CONFIG'> => {
-  return {
-    type: 'SET_GIT_CONFIG',
-    payload: config
   }
 }
 

@@ -1,7 +1,0 @@
-[package]
-name = "recursive_proof"
-authors = [""]
-compiler_version = ">=0.22.0"
-type = "bin"
-
-[dependencies]

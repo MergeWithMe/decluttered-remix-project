@@ -2,14 +2,14 @@
 'use strict'
 import { RLP } from '@ethereumjs/rlp'
 import { hash } from '@remix-project/remix-lib'
-import { bytesToHex, hexToBytes, Account, bigIntToHex, MapDB, toBytes, bytesToBigInt, BIGINT_0, BIGINT_1, equalsBytes, createAccount, PrefixedHexString, Address } from '@ethereumjs/util'
+import { bytesToHex, hexToBytes, unpadBytes, Account, bigIntToHex, MapDB, bytesToBigInt, BIGINT_0, BIGINT_1, KECCAK256_RLP, equalsBytes, createAccount, PrefixedHexString, Address } from '@ethereumjs/util'
 import { JsonRpcProvider } from 'ethers'
-import { execution } from '@remix-project/remix-lib'
+import { execution, assertLocalUrl } from '@remix-project/remix-lib'
 const { LogsManager } = execution
 import { VmProxy } from './VmProxy'
 import { createVM, VM } from '@ethereumjs/vm'
 import { Common, ConsensusType, Mainnet, CommonOpts } from '@ethereumjs/common'
-import { MerklePatriciaTrie, createMPT, verifyMerkleProof } from '@ethereumjs/mpt'
+import { MerklePatriciaTrie, createMPT } from '@ethereumjs/mpt'
 import { MerkleStateManager, MerkleStateManagerOpts } from '@ethereumjs/statemanager'
 import { StateManagerInterface, StorageDump } from '@ethereumjs/common'
 import { createEVM } from '@ethereumjs/evm'
@@ -85,154 +85,154 @@ class StateManagerCommonStorageDump extends MerkleStateManager {
   }
 }
 
-export interface CustomEthersStateManagerOpts {
-  provider: string | JsonRpcProvider
-  blockTag: string
-  /**
-   * A {@link Trie} instance
-   */
-  trie?: MerklePatriciaTrie
+/**
+ * Connects to the node a fork reads its state from. Every fork goes through here,
+ * including forks restored from a saved state file.
+ */
+async function connectForkNode (nodeUrl: string): Promise<JsonRpcProvider> {
+  const provider = new JsonRpcProvider(assertLocalUrl(nodeUrl))
+  try {
+    await provider._detectNetwork()
+  } catch (e) {
+    provider.destroy()
+    throw new Error(`No JSON-RPC node answers at ${nodeUrl}. ${e.message}`)
+  }
+  return provider
 }
 
-class CustomEthersStateManager extends StateManagerCommonStorageDump {
-  private provider: JsonRpcProvider
-  private blockTag: string
+/** A node that has pruned the state of the fork block would fail later, on the first storage read. */
+async function assertStateAvailable (provider: JsonRpcProvider, nodeUrl: string, blockTag: string) {
+  try {
+    await provider.send('eth_getBalance', ['0x0000000000000000000000000000000000000000', blockTag])
+  } catch (e) {
+    const reason = e?.error?.message || e.message
+    throw new Error(`The node at ${nodeUrl} has no state for block ${Number(blockTag)}. Forking a past block needs an archive node. ${reason}`)
+  }
+}
 
-  constructor(opts: CustomEthersStateManagerOpts) {
-    super(opts)
-    if (typeof opts.provider === 'string') {
-      this.provider = new JsonRpcProvider(opts.provider)
-    } else if (opts.provider instanceof JsonRpcProvider) {
-      this.provider = opts.provider
-    } else {
-      throw new Error(`valid JsonRpcProvider or url required; got ${opts.provider}`)
+type NodeAccount = { balance: bigint, nonce: bigint, code: Uint8Array, storage: Map<string, Promise<Uint8Array>> }
+
+/**
+ * The state of the fork block, read from the local archive node on demand.
+ * It never changes, so every answer is kept.
+ * `eth_getProof` isn't used: many archive nodes only serve it for recent blocks.
+ */
+class ForkedBlockState {
+  private accounts = new Map<string, Promise<NodeAccount>>()
+
+  constructor (private provider: JsonRpcProvider, private blockTag: string) {}
+
+  private once<T> (cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> {
+    if (!cache.has(key)) {
+      const loading = load()
+      cache.set(key, loading)
+      loading.catch(() => cache.delete(key)) // the next read tries again
     }
-
-    this.blockTag = opts.blockTag
+    return cache.get(key)
   }
 
-  /**
-   * Sets the new block tag used when querying the provider and clears the
-   * internal cache.
-   * @param blockTag - the new block tag to use when querying the provider
-   */
-  setBlockTag(blockTag: bigint | 'earliest'): void {
-    this.blockTag = blockTag === 'earliest' ? blockTag : bigIntToHex(blockTag)
-  }
-
-  shallowCopy(): CustomEthersStateManager {
-    const newState = new CustomEthersStateManager({
-      provider: this.provider,
-      blockTag: this.blockTag,
-      trie: this._trie.shallowCopy(false),
-    })
-    return newState
-  }
-
-  /**
-   * Gets the code corresponding to the provided `address`.
-   * @param address - Address to get the `code` for
-   * @returns {Promise<Buffer>} - Resolves with the code corresponding to the provided address.
-   * Returns an empty `Buffer` if the account has no associated code.
-   */
-  async getCode(address: Address): Promise<Uint8Array> {
-    let code = await super.getCode(address)
-    if (code && code.length > 0) return code
-    else {
-      code = toBytes((await this.provider.getCode(address.toString(), this.blockTag)) as PrefixedHexString)
-      await super.putCode(address, code)
-      return code
-    }
-  }
-
-  /**
-   * Gets the storage value associated with the provided `address` and `key`. This method returns
-   * the shortest representation of the stored value.
-   * @param address -  Address of the account to get the storage for
-   * @param key - Key in the account's storage to get the value for. Must be 32 bytes long.
-   * @returns {Promise<Buffer>} - The storage value for the account
-   * corresponding to the provided address at the provided key.
-   * If this does not exist an empty `Buffer` is returned.
-   */
-  async getStorage(address: Address, key: Buffer): Promise<Uint8Array> {
-    let storage = await super.getStorage(address, key)
-    if (storage && storage.length > 0) return storage
-    else {
-      storage = toBytes((await this.provider.getStorage(
-        address.toString(),
-        bytesToBigInt(key),
-        this.blockTag)) as PrefixedHexString
-      )
-      await super.putStorage(address, key, storage)
-      return storage
-    }
-  }
-
-  /**
-   * Checks if an `account` exists at `address`
-   * @param address - Address of the `account` to check
-   */
-  async accountExists(address: Address): Promise<boolean> {
-    const account = await super.getAccount(address)
-    if (!account.isEmpty()) return true
-
-    // Get merkle proof for `address` from provider
-    const proof = await this.provider.send('eth_getProof', [address.toString(), [], this.blockTag])
-
-    const proofBuf = proof.accountProof.map((proofNode: string) => toBytes(proofNode as PrefixedHexString))
-
-    const verified = await verifyMerkleProof(
-      address.bytes,
-      proofBuf
-      //Buffer.from(keccak256(proofBuf[0])),
-    )
-    if (verified) {
-      const codeHash = proof.codeHash === '0x0000000000000000000000000000000000000000000000000000000000000000' ? '0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470' : proof.codeHash
-      const account = createAccount({
-        balance: BigInt(proof.balance),
-        nonce: BigInt(proof.nonce),
-        codeHash: hexToBytes(codeHash)
-        // storageRoot: toBuffer([]), // we have to remove this in order to force the creation of the Trie in the local state.
-      })
-      super.putAccount(address, account)
-    }
-    // if not verified (i.e. verifyProof returns null), account does not exist
-    return verified === null ? false : true
-  }
-
-  /**
-   * Retrieves an account from the provider and stores in the local trie
-   * @param address Address of account to be retrieved from provider
-   * @private
-   */
-  async getAccountFromProvider(address: Address): Promise<Account> {
-    let accountData
-    try {
-      accountData = await this.provider.send('eth_getProof', [
-        address.toString(),
-        [],
-        this.blockTag,
+  getAccount (address: Address): Promise<NodeAccount> {
+    return this.once(this.accounts, address.toString(), async () => {
+      const [balance, nonce, code] = await Promise.all([
+        this.provider.getBalance(address.toString(), this.blockTag),
+        this.provider.getTransactionCount(address.toString(), this.blockTag),
+        this.provider.getCode(address.toString(), this.blockTag)
       ])
-    } catch (e) {
-      console.log(e)
+      return { balance, nonce: BigInt(nonce), code: hexToBytes(code as PrefixedHexString), storage: new Map() }
+    })
+  }
+
+  async getStorage (address: Address, key: Uint8Array): Promise<Uint8Array> {
+    const { storage } = await this.getAccount(address)
+    return this.once(storage, bytesToHex(key), async () => {
+      const value = await this.provider.getStorage(address.toString(), bytesToBigInt(key), this.blockTag)
+      return unpadBytes(hexToBytes(value as PrefixedHexString))
+    })
+  }
+
+  /** The slots of an account which have been read so far */
+  async getKnownStorage (address: Address): Promise<[string, Uint8Array][]> {
+    const { storage } = await this.getAccount(address)
+    return Promise.all([...storage].map(async ([key, value]) => [key, await value] as [string, Uint8Array]))
+  }
+}
+
+// Written instead of removing a slot, otherwise the slot would show the value of the node again.
+// Can't be mistaken for a stored value: those have no leading zeros.
+const ZEROED_SLOT = Uint8Array.of(0)
+// Set in the storage trie of an account whose storage on the node is void. Slots have 32 bytes keys.
+const STORAGE_CLEARED_KEY = Uint8Array.of(0)
+
+/**
+ * State of a forked VM. The trie only holds what changed since the fork,
+ * everything else comes from the forked block.
+ */
+class ForkStateManager extends StateManagerCommonStorageDump {
+  constructor (private forkedBlock: ForkedBlockState, trie: MerklePatriciaTrie) {
+    super({ trie })
+  }
+
+  shallowCopy (): ForkStateManager {
+    const copyState = new ForkStateManager(this.forkedBlock, this._trie.shallowCopy(false))
+    copyState.keyHashes = this.keyHashes
+    return copyState
+  }
+
+  async getAccount (address: Address): Promise<Account | undefined> {
+    let account = await super.getAccount(address)
+    if (!account) {
+      const { balance, nonce, code } = await this.forkedBlock.getAccount(address)
+      account = createAccount({ balance, nonce, codeHash: hash.keccak(code) })
     }
-    let account
-    if (!accountData) {
-      account = createAccount({
-        balance: BigInt(0),
-        nonce: BigInt(0),
-        codeHash: hexToBytes('0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470')
-      })
-    } else {
-      const codeHash = accountData.codeHash === '0x0000000000000000000000000000000000000000000000000000000000000000' ? '0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470' : accountData.codeHash
-      account = createAccount({
-        balance: BigInt(accountData.balance),
-        nonce: BigInt(accountData.nonce),
-        codeHash: hexToBytes(codeHash)
-        // storageRoot: toBuffer([]), // we have to remove this in order to force the creation of the Trie in the local state.
-      })
+    return account.isEmpty() && equalsBytes(account.storageRoot, KECCAK256_RLP) ? undefined : account
+  }
+
+  async putAccount (address: Address, account: Account | undefined): Promise<void> {
+    if (account) await super.putAccount(address, account)
+    else await this.deleteAccount(address)
+  }
+
+  async deleteAccount (address: Address): Promise<void> {
+    await super.putAccount(address, new Account())
+    await this.clearStorage(address)
+  }
+
+  async getCode (address: Address): Promise<Uint8Array> {
+    const code = await super.getCode(address)
+    if (code.length > 0) return code
+    const account = await this.getAccount(address)
+    return account?.isContract() ? (await this.forkedBlock.getAccount(address)).code : code
+  }
+
+  async getStorage (address: Address, key: Uint8Array): Promise<Uint8Array> {
+    const value = await super.getStorage(address, key)
+    if (value.length > 0) return equalsBytes(value, ZEROED_SLOT) ? new Uint8Array(0) : value
+    return await this.isStorageCleared(address) ? value : this.forkedBlock.getStorage(address, key)
+  }
+
+  async clearStorage (address: Address): Promise<void> {
+    await super.clearStorage(address)
+    await this._writeContractStorage(address, await super.getAccount(address), STORAGE_CLEARED_KEY, Uint8Array.of(1))
+  }
+
+  protected async _writeContractStorage (address: Address, account: Account, key: Uint8Array, value: Uint8Array) {
+    await super._writeContractStorage(address, account, key, value.length > 0 ? value : ZEROED_SLOT)
+  }
+
+  private async isStorageCleared (address: Address): Promise<boolean> {
+    const account = await super.getAccount(address)
+    return !!account && await this._getStorageTrie(address, account).get(STORAGE_CLEARED_KEY) !== null
+  }
+
+  async dumpStorage (address: Address): Promise<StorageDump> {
+    const storage: Record<string, any> = await super.dumpStorage(address)
+    delete storage[bytesToHex(hash.keccak(STORAGE_CLEARED_KEY))]
+    if (await this.isStorageCleared(address)) return storage
+    for (const [key, value] of await this.forkedBlock.getKnownStorage(address)) {
+      const keyHash = bytesToHex(hash.keccak(hexToBytes(key as PrefixedHexString)))
+      if (value.length > 0 && !storage[keyHash]) storage[keyHash] = { key, value: bytesToHex(value) }
     }
-    return account
+    return storage
   }
 }
 
@@ -418,7 +418,7 @@ export class VMContext {
     this.blockGasLimitDefault = 4300000
     this.blockGasLimit = this.blockGasLimitDefault
     this.currentFork = fork || 'osaka'
-    this.nodeUrl = nodeUrl
+    this.nodeUrl = nodeUrl ? assertLocalUrl(nodeUrl) : nodeUrl
     this.stateDb = stateDb
     this.blockNumber = blockNumber || 0
     this.baseBlockNumber = baseBlockNumber
@@ -445,19 +445,13 @@ export class VMContext {
     const trie = await createMPT({ useKeyHashing: true, db: mapDb, useRootPersistence: true })
 
     if (this.nodeUrl) {
-      if (this.blockNumber !== 'latest') {
-        // we already have the right value for the block number
-      } else if (this.blockNumber === 'latest') {
-        // resolve `latest` to the actual block number
-        const provider = new JsonRpcProvider(this.nodeUrl)
-        this.blockNumber = await provider.getBlockNumber()
-      }
+      const provider = await connectForkNode(this.nodeUrl)
+      // resolve `latest` to the actual block number
+      if (this.blockNumber === 'latest') this.blockNumber = await provider.getBlockNumber()
 
-      stateManager = new CustomEthersStateManager({
-        provider: this.nodeUrl,
-        blockTag: this.baseBlockNumber || '0x' + this.blockNumber.toString(16),
-        trie
-      })
+      const blockTag = this.baseBlockNumber || '0x' + this.blockNumber.toString(16)
+      await assertStateAvailable(provider, this.nodeUrl, blockTag)
+      stateManager = new ForkStateManager(new ForkedBlockState(provider, blockTag), trie)
     } else {
       stateManager = new StateManagerCommonStorageDump({ trie })
     }

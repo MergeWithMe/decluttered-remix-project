@@ -1,13 +1,10 @@
-import React, { useContext } from 'react'
+import React from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { helper } from '@remix-project/remix-solidity'
 import { CopyToClipboard } from '@remix-ui/clipboard'
-import { CustomTooltip } from '@remix-ui/helper'
-import { gotoError, fixWithRemixAI } from '@remix-ui/renderer'
+import { gotoError } from '@remix-ui/renderer'
 import { ToggleSwitch } from '@remix-ui/toggle'
-import { TrackingContext } from '@remix-ide/tracking'
 import { CompileErrors } from '../types'
-import { AiIcon } from './ai-review'
 
 export type CompileIssueData = {
   severity: 'error' | 'warning'
@@ -40,19 +37,9 @@ export const toIssue = (err: any): CompileIssueData => {
 
 const CompileIssue = ({ api, issue }: { api: any, issue: CompileIssueData }) => {
   const intl = useIntl()
-  const { trackMatomoEvent } = useContext(TrackingContext)
   const err = issue.severity === 'error'
   const canGo = issue.errFile && issue.errLine >= 0
   const goTo = canGo ? intl.formatMessage({ id: 'solidity.goToLine' }, { line: issue.errLine + 1 }) + '\n\n' : ''
-  const fixLabel = intl.formatMessage({ id: 'solidity.fixWithRemixAI' })
-
-  const fix = () => fixWithRemixAI(
-    api,
-    issue.errFile,
-    issue.formatted,
-    (content, filePath) => intl.formatMessage({ id: 'solidity.openaigptMessage' }, { content, messageText: issue.formatted, filePath }),
-    trackMatomoEvent
-  )
 
   return (
     <div className={`sc-issue ${issue.severity}`} data-id={`compileIssue-${issue.severity}`}>
@@ -68,11 +55,6 @@ const CompileIssue = ({ api, issue }: { api: any, issue: CompileIssueData }) => 
         <CopyToClipboard tip={intl.formatMessage({ id: 'solidity.copyMessage' })} content={issue.formatted} direction="top">
           <button className="sc-icon-btn sc-copy-hover" aria-label={intl.formatMessage({ id: 'solidity.copyMessage' })}><i className="far fa-copy"></i></button>
         </CopyToClipboard>
-        <CustomTooltip placement="top" tooltipId="overlay-tooltip-fix-with-ai" tooltipText={fixLabel}>
-          <button className="sc-icon-btn" data-id="ask-remix-ai-button" aria-label={fixLabel} onClick={fix}>
-            <AiIcon size={12} />
-          </button>
-        </CustomTooltip>
       </span>
     </div>
   )
@@ -88,7 +70,6 @@ interface CompileResultsProps {
   via?: string // framework name when it compiled the file
   hideWarnings: boolean
   onHideWarningsChange: (value: boolean) => void
-  footer?: React.ReactNode // RemixAI row once the card is dismissed
 }
 
 // status line + flat issue list (errors first), right under the Compile button
@@ -142,7 +123,6 @@ export const CompileResults = (props: CompileResultsProps) => {
           {shown.map((issue, i) => <CompileIssue key={i} api={props.api} issue={issue} />)}
         </div>
       )}
-      {hasResult && props.footer}
     </div>
   )
 }

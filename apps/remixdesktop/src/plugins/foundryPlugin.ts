@@ -1,12 +1,12 @@
 import { Profile } from "@remixproject/plugin-utils";
-import { ElectronBasePlugin, ElectronBasePluginClient } from "@remixproject/plugin-electron"
+import { ElectronBasePlugin } from "@remixproject/plugin-electron"
 import chokidar from 'chokidar'
 import { ElectronBasePluginRemixdClient } from "../lib/remixd"
 import fs from 'fs'
 import * as utils from '../lib/utils'
 
 import { basename, join } from "path";
-import { spawn } from "child_process";
+
 const profile: Profile = {
     name: 'foundry',
     displayName: 'electron foundry',
@@ -19,13 +19,20 @@ export class FoundryPlugin extends ElectronBasePlugin {
         super(profile, clientProfile, FoundryPluginClient)
         this.methods = [...super.methods]
     }
+
+    async closeClient(webContentsId: number): Promise<boolean> {
+        const client = this.clients.find((c) => c.webContentsId === webContentsId)
+        await super.closeClient(webContentsId)
+        if (client && client.watcher) await client.watcher.close()
+        return true
+    }
 }
 
 const clientProfile: Profile = {
     name: 'foundry',
     displayName: 'electron foundry',
     description: 'electron foundry',
-    methods: ['sync', 'compile', 'runCommand']
+    methods: ['sync', 'compile']
 }
 
 
@@ -77,35 +84,15 @@ class FoundryPluginClient extends ElectronBasePluginRemixdClient {
         }
     }
     
-    compile() {
-        return new Promise((resolve, reject) => {
-            const cmd = `forge build`
-            this.call('terminal', 'log', { type: 'log', value: `running ${cmd}` })
-            const options = { cwd: this.currentSharedFolder, shell: true }
-            const child = spawn(cmd, options)
-            let error = ''
-            child.stdout.on('data', async (data) => {
-                if (data.toString().includes('Error')) {
-                    this.call('terminal', 'log', { type: 'error', value: `${data.toString()}` })
-                } else {
-                    const msg = `${data.toString()}`
-                    console.log('\x1b[32m%s\x1b[0m', msg)
-                    this.call('terminal', 'log', { type: 'log', value: msg })
-                }
-            })
-            child.stderr.on('data', (err) => {
-                error += err.toString() + '\n'
-                this.call('terminal', 'log', { type: 'error', value: `${err.toString()}` })
-            })
-            child.on('close', async () => {
-                const currentFile = await this.call('fileManager', 'getCurrentFile')
-                const cache = JSON.parse(await fs.promises.readFile(join(this.cachePath, 'solidity-files-cache.json'), { encoding: 'utf-8' }))
-                this.emitContract(basename(currentFile), cache)
-                resolve('')
-            })
+    async compile() {
+        // without --offline forge downloads missing solc versions
+        await this.runTool('forge', ['build', '--offline'], {
+            missing: 'Foundry is not installed: the command "forge" was not found. Remix Local does not install it.',
+            failed: 'forge build failed. Missing solc versions and libraries are not downloaded, install them yourself if the output above asks for one.'
         })
+        await this.sync()
     }
-    
+
     private async emitContract(file: string, cache) {
         try {
             const path = join(this.buildPath, file) // out/Counter.sol/
@@ -208,51 +195,4 @@ class FoundryPluginClient extends ElectronBasePluginRemixdClient {
         const cache = JSON.parse(await fs.promises.readFile(join(this.cachePath, 'solidity-files-cache.json'), { encoding: 'utf-8' }))
         this.emitContract(basename(currentFile), cache)
     }
-
-    runCommand(commandArgs: string) {
-        return new Promise((resolve, reject) => {
-            // Validate that the command starts with allowed Foundry commands
-            const allowedCommands = ['forge', 'cast', 'anvil']
-            const commandParts = commandArgs.trim().split(' ')
-            const baseCommand = commandParts[0]
-
-            if (!allowedCommands.includes(baseCommand)) {
-                reject(new Error(`Command must start with one of: ${allowedCommands.join(', ')}`))
-                return
-            }
-
-            const cmd = commandArgs
-            this.call('terminal', 'log', { type: 'log', value: `running ${cmd}` })
-            const options = { cwd: this.currentSharedFolder, shell: true }
-            const child = spawn(cmd, options)
-            let stdout = ''
-            let stderr = ''
-
-            child.stdout.on('data', (data) => {
-                const output = data.toString()
-                stdout += output
-                this.call('terminal', 'log', { type: 'log', value: output })
-            })
-
-            child.stderr.on('data', (err) => {
-                const output = err.toString()
-                stderr += output
-                this.call('terminal', 'log', { type: 'error', value: output })
-            })
-
-            child.on('close', (code) => {
-                if (code === 0) {
-                    resolve({ stdout, stderr, exitCode: code })
-                } else {
-                    reject(new Error(`Command failed with exit code ${code}: ${stderr}`))
-                }
-            })
-
-            child.on('error', (err) => {
-                reject(err)
-            })
-        })
-    }
 }
-
-

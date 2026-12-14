@@ -23,24 +23,10 @@ export interface DeployedContractsWidgetState {
   showAddDialog: boolean
   addressInput: string
   showClearAllDialog: boolean
-  loadType: 'abi' | 'sol' | 'vyper' | 'lexon' | 'contract' | 'other',
+  loadType: 'abi' | 'sol' | 'contract' | 'other',
   currentFile: string
   lastLoadedChainId: string | null
   lastLoadedWorkspace: string | null
-  collapseAllSignal: number
-  highlightAddDialog: boolean
-}
-
-/** Pre-deploy Checks' light security check of a deployment (its lightCheckChanged payload). */
-export interface LightCheckInfo {
-  address: string
-  contractName: string
-  file: string
-  status: 'running' | 'clear' | 'issues' | 'signin' | 'exhausted' | 'unavailable' | 'error'
-  reasons: string[]
-  suggestions: string[]
-  at: number
-  reused?: boolean
 }
 
 export interface DeployedContractsAppContextType {
@@ -48,9 +34,6 @@ export interface DeployedContractsAppContextType {
   dispatch: React.Dispatch<Actions>
   plugin: DeployedContractsPlugin
   themeQuality: string
-  eezNetworksVersion: number
-  /** light security checks by lowercased address */
-  lightChecks: Record<string, LightCheckInfo>
 }
 
 export type Actions =
@@ -64,11 +47,9 @@ export type Actions =
   | { type: 'PIN_CONTRACT'; payload: { index: number; pinnedAt: number; filePath: string } }
   | { type: 'UNPIN_CONTRACT'; payload: number }
   | { type: 'SHOW_CLEAR_ALL_DIALOG'; payload: boolean }
-  | { type: 'SET_LOAD_TYPE'; payload: 'abi' | 'sol' | 'vyper' | 'lexon' | 'contract' | 'other' }
+  | { type: 'SET_LOAD_TYPE'; payload: 'abi' | 'sol' | 'contract' | 'other' }
   | { type: 'SET_CURRENT_FILE'; payload: string }
   | { type: 'SET_DECODED_RESPONSE'; payload: { instanceIndex: number; funcIndex: number; response: any } }
   | { type: 'UPDATE_CONTRACT_BALANCE'; payload: { address: string; balance: string } }
   | { type: 'SET_LAST_LOADED_CHAIN_ID'; payload: string | null }
   | { type: 'SET_LAST_LOADED_WORKSPACE'; payload: string | null }
-  | { type: 'COLLAPSE_ALL' }
-  | { type: 'HIGHLIGHT_ADD_DIALOG'; payload: boolean }

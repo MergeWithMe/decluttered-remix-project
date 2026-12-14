@@ -11,7 +11,6 @@ export const widgetInitialState: WidgetState = {
   },
   accounts: {
     selectedAccount: '',
-    smartAccounts: [],
     defaultAccounts: [],
     delegations: {},
     isRequesting: false,
@@ -85,7 +84,6 @@ export const widgetReducer = (state = widgetInitialState, action: Actions): Widg
       ...state,
       accounts: {
         selectedAccount: '',
-        smartAccounts: [],
         defaultAccounts: [],
         delegations: {},
         isRequesting: false,
@@ -161,16 +159,6 @@ export const widgetReducer = (state = widgetInitialState, action: Actions): Widg
     }
   }
 
-  case 'SET_SMART_ACCOUNTS': {
-    return {
-      ...state,
-      accounts: {
-        ...state.accounts,
-        smartAccounts: action.payload
-      }
-    }
-  }
-
   case 'SET_SELECTED_ACCOUNT': {
     return {
       ...state,
@@ -195,24 +183,8 @@ export const widgetReducer = (state = widgetInitialState, action: Actions): Widg
           defaultAccounts
         }
       }
-    } else {
-      const smartAccounts = state.accounts.smartAccounts
-      const smartAccountIndex = smartAccounts.findIndex(account => account.account === action.payload.address)
-
-      if (smartAccountIndex > -1) {
-        smartAccounts[smartAccountIndex].balance = action.payload.balance
-
-        return {
-          ...state,
-          accounts: {
-            ...state.accounts,
-            smartAccounts
-          }
-        }
-      } else {
-        return state
-      }
     }
+    return state
   }
 
   case 'SHOW_FORK_UI': {

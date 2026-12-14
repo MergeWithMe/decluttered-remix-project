@@ -1,4 +1,3 @@
-
 #terminalCliInput{
   width: 97%;
   font-weight: 800;
@@ -12,14 +11,14 @@
   position          : relative;
   display           : flex;
   flex-direction    : column;
-  font-size         : 12px;
+  font-size         : 0.75rem;
   min-height        : 3em;
 }
 .remix_ui_terminal_bar {
   z-index           : 20;
 }
 .remix_ui_terminal_menu {
-  min-height           : 35px;
+  min-height           : 2.1875rem;
   padding: .25em .75em;
   border-bottom: var(--custom-border-light) 1px solid;
 }
@@ -36,12 +35,6 @@
 .remix_ui_terminal_menu_right {
   gap: .75rem;
   flex-shrink: 0;
-}
-.remix_ui_terminal_toggleTerminal {
-  cursor            : pointer;
-}
-.remix_ui_terminal_toggleTerminal:hover {
-  color             : var(--bs-secondary);
 }
 .remix_ui_terminal_container {
   overflow-y          : auto;
@@ -95,7 +88,7 @@
   white-space                 : nowrap;
   overflow                    : hidden;
   text-overflow               : ellipsis;
-  font-size: 14px;
+  font-size: 0.875rem;
   background-color: var(--bs-body-bg);
   padding-left: 28px;
   border: 1px solid var(--bs-border-color);
@@ -146,10 +139,10 @@
 
 .call,
 .remix_ui_terminal_call {
-  font-size: 7px;
+  font-size: 0.5rem;
   border-radius: 50%;
-  min-width: 20px;
-  min-height: 20px;
+  min-width: 1.25rem;
+  min-height: 1.25rem;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -205,7 +198,7 @@
 
 .remix_ui_terminal_txStatus {
   display: flex;
-  font-size: 16px;
+  font-size: 1rem;
   margin-right: 14px;
   float: left;
 }
@@ -218,7 +211,7 @@
 
 .remix_ui_terminal_arrow {
   color: var(--bs-secondary-color);
-  font-size: 14px;
+  font-size: 0.875rem;
   cursor: pointer;
   display: flex;
   margin-left: 10px;
@@ -230,7 +223,7 @@
 .remix_ui_terminal_tx {
   color: var(--bs-secondary-color);
   font-weight: 400;
-  font-size: 11px;
+  font-size: 0.75rem;
   float: left;
   margin-right: 10px;
 }
@@ -254,7 +247,7 @@ table .active {
   transition: max-height 0.6s, padding 0.6s;
 }
 .remix_ui_terminal_td {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--bs-emphasis-color);
   padding: 6px 10px;
   vertical-align: center;
@@ -269,9 +262,6 @@ table .active {
 .remix_ui_terminal_td:last-child {
   font-family: monospace;
   word-break: break-all;
-}
-.remix_ui_terminal_tableTitle {
-  width: 25%;
 }
 .remix_ui_terminal_buttons {
   display: flex;

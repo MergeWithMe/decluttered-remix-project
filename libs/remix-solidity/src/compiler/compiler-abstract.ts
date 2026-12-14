@@ -101,14 +101,7 @@ export class CompilerAbstract {
     try {
       const originPath = Object.keys(this.source.sources)[0]
       for (const filePath in this.source.sources) {
-        const resolved = await plugin.call('resolutionIndex', 'resolveActualPath', originPath, filePath)
-        if (resolved) {
-          mapFilePaths[filePath] = resolved
-        } else {
-          // Fall back to regular resolution
-          const fallback = await plugin.call('resolutionIndex', 'resolvePath', originPath, filePath)
-          mapFilePaths[filePath] = fallback || filePath
-        }
+        mapFilePaths[filePath] = await plugin.call('contentImport', 'resolvePath', originPath, filePath)
       }
     } catch (e) {
       console.log('Resolution failed, using provided path:', e)

@@ -1,4 +1,5 @@
 import { ethers } from 'ethers'
+import { assertLocalUrl } from '@remix-project/remix-lib'
 import { Debugger } from '../debugger/debugger'
 import { EventEmitter } from 'events'
 
@@ -22,7 +23,7 @@ export class CmdLine {
 
   connect (providerType, url) {
     if (providerType !== 'http') throw new Error('unsupported provider type')
-    this.web3 = new ethers.JsonRpcProvider(url)
+    this.web3 = new ethers.JsonRpcProvider(assertLocalUrl(url))
   }
 
   loadCompilationData (inputJson, outputJson) {

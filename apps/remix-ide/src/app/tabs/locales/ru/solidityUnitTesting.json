@@ -8,8 +8,6 @@
   "solidityUnitTesting.create": "Создать",
   "solidityUnitTesting.generateTestsButtonTooltip": "Создать пример тестового файла",
   "solidityUnitTesting.generate": "Генерировать",
-  "solidityUnitTesting.generateTestsLinkTooltip": "Ознакомьтесь с документацией.",
-  "solidityUnitTesting.howToUse": "Как использовать...",
   "solidityUnitTesting.runButtonTitle1": "Начать тесты",
   "solidityUnitTesting.runButtonTitle2": "Пожалуйста, выберите версию компилятора Solidity выше чем 0.4.12.",
   "solidityUnitTesting.runButtonTitle3": "Не выбран Solidity файл",

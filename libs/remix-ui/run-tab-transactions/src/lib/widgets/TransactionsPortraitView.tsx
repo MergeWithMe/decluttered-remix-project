@@ -5,33 +5,26 @@ import { TransactionsAppContext } from '../contexts'
 import { SortOrder, TabType } from '../types'
 import { TransactionRecordCard } from '../components/TransactionRecordCard'
 import { TransactionItem } from '../components/TransactionItem'
-import { TrackingContext } from '@remix-ide/tracking'
 
 function TransactionsPortraitView() {
   const intl = useIntl()
-  const { plugin, widgetState, dispatch, themeQuality, context } = useContext(TransactionsAppContext)
-  const { trackMatomoEvent } = useContext(TrackingContext)
-
+  const { plugin, widgetState, dispatch, themeQuality } = useContext(TransactionsAppContext)
   const { activeTab, sortOrder, showClearAllDialog, showSaveDialog, scenarioInput } = widgetState
   const [openKebabMenuId, setOpenKebabMenuId] = React.useState<string | null>(null)
 
   const handleTabChange = (tab: TabType) => {
-    trackMatomoEvent?.({ category: 'udapp', action: 'transactionsTabChange', name: tab, isClick: true })
     dispatch({ type: 'SET_ACTIVE_TAB', payload: tab })
   }
 
   const handleClearAllClick = () => {
-    trackMatomoEvent?.({ category: 'udapp', action: 'transactionsClearAllButtonClick', name: 'clicked', isClick: true })
     dispatch({ type: 'SHOW_CLEAR_ALL_DIALOG', payload: true })
   }
 
   const handleConfirmClearAll = () => {
-    trackMatomoEvent?.({ category: 'udapp', action: 'transactionsClearAllConfirm', name: 'confirmed', isClick: true })
     dispatch({ type: 'CLEAR_RECORDER_DATA' })
   }
 
   const handleCancelClearAll = () => {
-    trackMatomoEvent?.({ category: 'udapp', action: 'transactionsClearAllCancel', name: 'cancelled', isClick: true })
     dispatch({ type: 'SHOW_CLEAR_ALL_DIALOG', payload: false })
   }
 
@@ -40,8 +33,6 @@ function TransactionsPortraitView() {
       await plugin.call('notification', 'toast', intl.formatMessage({ id: 'udapp.noTransactionsToSave' }))
       return
     }
-    trackMatomoEvent?.({ category: 'udapp', action: 'transactionsSaveButtonClick', name: 'clicked', isClick: true })
-
     // Generate non-clashing filename
     try {
       const { createNonClashingNameAsync } = await import('@remix-ui/helper')
@@ -69,17 +60,14 @@ function TransactionsPortraitView() {
   }
 
   const handleCancelSave = () => {
-    trackMatomoEvent?.({ category: 'udapp', action: 'transactionsSaveDialogClose', name: 'cancelled', isClick: true })
     dispatch({ type: 'SHOW_SAVE_DIALOG', payload: false })
   }
 
   const handleScenarioInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    trackMatomoEvent?.({ category: 'udapp', action: 'transactionsScenarioInput', name: e.target.value })
     dispatch({ type: 'SET_SCENARIO_INPUT', payload: e.target.value })
   }
 
   const handleSaveScenario = async () => {
-    trackMatomoEvent?.({ category: 'udapp', action: 'transactionsSaveScenario', name: scenarioInput, isClick: true })
     try {
       // Save the recorder data to the scenario file
       const scenario = {
@@ -153,14 +141,14 @@ function TransactionsPortraitView() {
     <div className="d-flex flex-column gap-2 text-theme-contrast">
       <div className="d-flex align-items-center justify-content-between px-3 py-1" data-id="transaction-recorder-header">
         <div className='d-flex align-items-center gap-2'>
-          <h6 className="my-auto text-theme-contrast" style={{ margin: 0, fontSize: '14px', fontWeight: '700', color: 'var(--bs-emphasis-color)' }}>
+          <h6 className="my-auto text-theme-contrast" style={{ margin: 0, fontSize: '0.875rem', fontWeight: '700', color: 'var(--bs-emphasis-color)' }}>
             <FormattedMessage id="udapp.transactionRecorderTitle" defaultMessage="Transaction Recorder" /> <span className="text-secondary small">{widgetState.recorderData.journal.length}</span>
           </h6>
         </div>
         <div className='d-flex align-items-center gap-2'>
           { !showClearAllDialog && !showSaveDialog &&
             <div>
-              <button data-id="save-transactions" className='btn btn-primary btn-sm small p-1' style={{ fontSize: '0.6rem' }} onClick={handleSaveClick}>
+              <button data-id="save-transactions" className='btn btn-primary btn-sm small p-1' style={{ fontSize: '0.75rem' }} onClick={handleSaveClick}>
                 <i className='fa-solid fa-floppy-disk'></i> <FormattedMessage id="udapp.saveButton" />
               </button>
               <button
@@ -187,7 +175,6 @@ function TransactionsPortraitView() {
               <button
                 className="btn btn-sm"
                 onClick={() => {
-                  trackMatomoEvent?.({ category: 'udapp', action: 'transactionsSaveDialogClose', name: 'close_button', isClick: true })
                   handleCancelSave()
                 }}
                 style={{
@@ -200,9 +187,9 @@ function TransactionsPortraitView() {
                 }}
               > × </button>
             </div>
-            <p style={{ color: 'var(--bs-tertiary)', fontSize: '0.7rem' }} className="mb-2 fw-light">
+            <p style={{ color: 'var(--bs-tertiary)', fontSize: '0.75rem' }} className="mb-2 fw-light">
               <FormattedMessage
-                id="udapp.addDeployedContract"
+                id="udapp.saveTransactionsInfo"
                 defaultMessage="Save transactions (deployed contracts and function executions) and replay them in another environment"
               />
             </p>
@@ -224,7 +211,7 @@ function TransactionsPortraitView() {
                 data-id="save-transaction-dialog-btn"
                 className="btn btn-sm btn-primary"
                 onClick={handleSaveScenario}
-                style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', zIndex: 2, fontSize: '0.65rem', fontWeight: 'bold' }}
+                style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', zIndex: 2, fontSize: '0.75rem', fontWeight: 'bold' }}
               >
                 <FormattedMessage id="udapp.saveButton" />
               </button>
@@ -245,7 +232,6 @@ function TransactionsPortraitView() {
               <button
                 className="btn btn-sm"
                 onClick={() => {
-                  trackMatomoEvent?.({ category: 'udapp', action: 'transactionsClearAllDialogClose', name: 'close_button', isClick: true })
                   handleCancelClearAll()
                 }}
                 style={{
@@ -327,7 +313,6 @@ function TransactionsPortraitView() {
                     { value: 'oldest', label: intl.formatMessage({ id: 'udapp.oldestSortLabel' }) }
                   ]}
                   onChange={(order) => {
-                    trackMatomoEvent?.({ category: 'udapp', action: 'transactionsSortChange', name: order, isClick: true })
                     dispatch({ type: 'SET_SORT_ORDER', payload: order as SortOrder })
                   }}
                 />

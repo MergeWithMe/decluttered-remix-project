@@ -1,6 +1,6 @@
 import React from 'react'
 import { Plugin } from '@remixproject/engine'
-import { DeployedContractsWidget, pinContract } from '@remix-ui/run-tab-deployed-contracts'
+import { DeployedContractsWidget } from '@remix-ui/run-tab-deployed-contracts'
 import { DeployedContractsWidgetState, Actions } from '@remix-ui/run-tab-deployed-contracts'
 import * as ethJSUtil from '@ethereumjs/util'
 
@@ -8,12 +8,11 @@ const profile = {
   name: 'udappDeployedContracts',
   displayName: 'Udapp Deployed Contracts',
   description: 'Manages the UI and state for deployed contracts',
-  methods: ['getUI', 'addInstance', 'pinContract', 'getDeployedInstanceCount', 'getDeployedContracts', 'clearDeployedContracts', 'openAddContractDialog'],
+  methods: ['getUI', 'addInstance', 'clearDeployedContracts'],
   events: ['deployedInstanceUpdated']
 }
 
 export class DeployedContractsPlugin extends Plugin {
-  instanceAddresses: string[] = []
   getWidgetState: (() => DeployedContractsWidgetState) | null = null
   private getDispatch: (() => React.Dispatch<Actions>) | null = null
 
@@ -53,37 +52,8 @@ export class DeployedContractsPlugin extends Plugin {
     }
   }
 
-  async pinContract(address: string): Promise<boolean> {
-    const contracts = this.getWidgetState()?.deployedContracts || []
-    const index = contracts.findIndex((contract) => contract.address.toLowerCase() === address.toLowerCase())
-    if (index === -1) return false
-    if (contracts[index].isPinned) return true
-    return pinContract(this, this.getDispatch(), contracts[index], index)
-  }
-
-  getDeployedInstanceCount() {
-    return this.getWidgetState()?.deployedContracts.length || 0
-  }
-
-  getDeployedContracts() {
-    return this.getWidgetState()?.deployedContracts || []
-  }
-
   clearDeployedContracts() {
     this.getDispatch()({ type: 'CLEAR_ALL_CONTRACTS', payload: null })
-  }
-
-  openAddContractDialog(address: string) {
-    const dispatch = this.getDispatch?.()
-    if (!dispatch) return
-
-    dispatch({ type: 'COLLAPSE_ALL' })
-    dispatch({ type: 'SET_ADDRESS_INPUT', payload: address })
-    dispatch({ type: 'SHOW_ADD_DIALOG', payload: true })
-    dispatch({ type: 'HIGHLIGHT_ADD_DIALOG', payload: true })
-    setTimeout(() => {
-      this.getDispatch?.()?.({ type: 'HIGHLIGHT_ADD_DIALOG', payload: false })
-    }, 2000)
   }
 
   getUI() {

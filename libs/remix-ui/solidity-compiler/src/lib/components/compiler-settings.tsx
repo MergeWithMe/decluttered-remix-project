@@ -19,11 +19,6 @@ interface CompilerSettingsProps {
   onOptimizeChange: (value: boolean) => void
   runs: string
   onRunsChange: (value: string) => void
-  includeNightlies: boolean
-  onNightliesChange: (value: boolean) => void
-  showOnlyDownloaded: boolean
-  onlyDownloaded: boolean
-  onOnlyDownloadedChange: (value: boolean) => void
 }
 
 // "default" stands for the compiler's default EVM version, which is the next entry of the list
@@ -127,18 +122,6 @@ export const CompilerSettings = (props: CompilerSettingsProps) => {
         )}
 
         <div className="sc-sep"></div>
-        <div className="sc-set-row">
-          <label className="n" htmlFor="nightlies"><FormattedMessage id="solidity.showNightlyBuilds" /></label>
-          <span data-id="compilerNightliesBuild">
-            <ToggleSwitch id="nightlies" isOn={props.includeNightlies} onClick={() => props.onNightliesChange(!props.includeNightlies)} />
-          </span>
-        </div>
-        {props.showOnlyDownloaded && (
-          <div className="sc-set-row">
-            <label className="n" htmlFor="downloadedcompilers"><FormattedMessage id="solidity.onlyDownloadedVersions" /></label>
-            <ToggleSwitch id="downloadedcompilers" isOn={props.onlyDownloaded} onClick={() => props.onOnlyDownloadedChange(!props.onlyDownloaded)} />
-          </div>
-        )}
       </div>
     </>
   )

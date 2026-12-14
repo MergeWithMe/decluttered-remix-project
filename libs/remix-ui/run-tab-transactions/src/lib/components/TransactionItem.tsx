@@ -1,11 +1,10 @@
-import React, { useRef, useState, useContext } from 'react'
+import React, { useRef, useContext } from 'react'
 import { getTimeAgo, shortenAddress } from '@remix-ui/helper'
 import { CopyToClipboard } from '@remix-ui/clipboard'
 import { TransactionsAppContext } from '../contexts'
 import { Transaction } from '../types'
 import { TransactionKebabMenu } from './TransactionKebabMenu'
-import { debugTransaction, replayTransaction, openTransactionInTerminal, openTransactionInExplorer, clearTransaction } from '../actions'
-import { TrackingContext } from '@remix-ide/tracking'
+import { debugTransaction, replayTransaction, openTransactionInTerminal, clearTransaction } from '../actions'
 
 interface TransactionItemProps {
   transaction: Transaction
@@ -15,7 +14,6 @@ interface TransactionItemProps {
 
 export const TransactionItem = ({ transaction, openKebabMenuId, onKebabMenuToggle }: TransactionItemProps) => {
   const { plugin, widgetState, dispatch } = useContext(TransactionsAppContext)
-  const { trackMatomoEvent } = useContext(TrackingContext)
   const kebabIconRef = useRef<HTMLElement>(null)
 
   const txHash = transaction?.record?.txHash || String(transaction?.timestamp)
@@ -32,20 +30,12 @@ export const TransactionItem = ({ transaction, openKebabMenuId, onKebabMenuToggl
   const handleKebabClick = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    trackMatomoEvent?.({ category: 'udapp', action: 'transactionKebabMenuOpen', name: shortenAddress(transaction?.record?.txHash), isClick: true })
     onKebabMenuToggle(showKebabMenu ? null : txHash)
   }
 
   const handleDebug = async (tx: Transaction) => {
     onKebabMenuToggle(null)
     await debugTransaction(plugin, tx)
-  }
-
-  const handleCrossChainTrace = async (tx: Transaction) => {
-    onKebabMenuToggle(null)
-    trackMatomoEvent?.({ category: 'udapp', action: 'transactionCrossChainTrace', name: shortenAddress(tx.record?.txHash), isClick: true })
-    window.dispatchEvent(new CustomEvent('udapp:switchTab', { detail: { tab: 'eez' } }))
-    await plugin.call('udappEez', 'openTraceTransaction', tx.record?.txHash)
   }
 
   const handleReplay = async (tx: Transaction) => {
@@ -56,11 +46,6 @@ export const TransactionItem = ({ transaction, openKebabMenuId, onKebabMenuToggl
   const handleOpenInTerminal = async (tx: Transaction) => {
     onKebabMenuToggle(null)
     await openTransactionInTerminal(plugin, tx)
-  }
-
-  const handleOpenInExplorer = async (tx: Transaction) => {
-    onKebabMenuToggle(null)
-    await openTransactionInExplorer(plugin, tx)
   }
 
   const handleClear = async (tx: Transaction) => {
@@ -83,7 +68,7 @@ export const TransactionItem = ({ transaction, openKebabMenuId, onKebabMenuToggl
             </div>
             <div className="font-sm" style={{ color: 'var(--bs-tertiary-color)', position: 'relative' }}>
               <span className="text-dark">tx: {shortenAddress(transaction?.record?.txHash)}</span>
-              <CopyToClipboard tip="Copy transaction hash" icon="fa-copy" direction="top" getContent={() => transaction?.record?.txHash} callback={() => trackMatomoEvent?.({ category: 'udapp', action: 'transactionCopyHash', name: shortenAddress(transaction?.record?.txHash), isClick: true })}>
+              <CopyToClipboard tip="Copy transaction hash" icon="fa-copy" direction="top" getContent={() => transaction?.record?.txHash} callback={() => {}}>
                 <i className="fa-solid fa-copy small ms-1" style={{ cursor: 'pointer' }}></i>
               </CopyToClipboard>
             </div>
@@ -114,10 +99,8 @@ export const TransactionItem = ({ transaction, openKebabMenuId, onKebabMenuToggl
           onHide={() => onKebabMenuToggle(null)}
           transaction={transaction}
           onDebug={handleDebug}
-          onCrossChainTrace={handleCrossChainTrace}
           onReplay={handleReplay}
           onOpenInTerminal={handleOpenInTerminal}
-          onOpenInExplorer={handleOpenInExplorer}
           onClear={handleClear}
         />
       )}

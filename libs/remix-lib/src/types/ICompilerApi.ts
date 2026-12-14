@@ -57,19 +57,12 @@ export interface ICompilerApi {
 export interface iSolJsonBinDataBuild {
     path: string,
     version: string,
-    build: string,
-    prerelease: string,
-    longVersion: string,
-    binURL: string,
-    wasmURL: string,
-    isDownloaded: boolean
+    longVersion: string
 }
+
 export interface iSolJsonBinData {
-    baseURLWasm: string,
-    baseURLBin: string,
-    wasmList: iSolJsonBinDataBuild[],
-    binList: iSolJsonBinDataBuild[],
-    selectorList: iSolJsonBinDataBuild[]
+    /** bundled compilers, newest first */
+    builds: iSolJsonBinDataBuild[]
 }
 
 export type terminalLog = {

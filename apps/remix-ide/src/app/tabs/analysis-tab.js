@@ -12,12 +12,11 @@ const profile = {
   name: 'solidityStaticAnalysis',
   displayName: 'Solidity Analyzers',
   methods: ['analyze'],
-  events: ['analysisFinished'],
+  events: [],
   icon: 'assets/img/staticAnalysis.webp',
   description: 'Analyze your code using Remix, Solhint and Slither.',
   kind: 'analysis',
   location: 'sidePanel',
-  documentation: 'https://remix-ide.readthedocs.io/en/latest/static_analysis.html',
   version: packageJson.version,
   maintainedBy: 'Remix'
 }

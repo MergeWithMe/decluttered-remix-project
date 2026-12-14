@@ -1,21 +1,14 @@
-import React, { useEffect, useState, useRef, SyntheticEvent, useContext, useCallback } from 'react' // eslint-disable-line
+import React, { useEffect, useState, useRef, SyntheticEvent, useContext } from 'react' // eslint-disable-line
 import { useIntl } from 'react-intl'
-import { TreeView } from '@remix-ui/tree-view' // eslint-disable-line
-import { FileExplorerMenu } from './file-explorer-menu' // eslint-disable-line
-import { FileExplorerContextMenu } from './file-explorer-context-menu' // eslint-disable-line
-import { FileExplorerProps, FileType, WorkSpaceState, WorkspaceElement } from '../types'
+import { FileExplorerProps, WorkSpaceState, WorkspaceElement } from '../types'
 
 import '../css/file-explorer.css'
-import { checkSpecialChars, extractNameFromKey, extractParentFromKey, getPathIcon, joinPath } from '@remix-ui/helper'
+import { checkSpecialChars, extractNameFromKey, extractParentFromKey, joinPath } from '@remix-ui/helper'
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { ROOT_PATH } from '../utils/constants'
-import { copyFile, moveFileIsAllowed, moveFilesIsAllowed, moveFolderIsAllowed, moveFoldersIsAllowed } from '../actions'
+import { moveFileIsAllowed, moveFolderIsAllowed } from '../actions'
 import { FlatTree } from './flat-tree'
 import { FileSystemContext } from '../contexts'
-import { AppContext } from '@remix-ui/app'
-import { TrackingContext } from '@remix-ide/tracking'
-import { FileExplorerEvent } from '@remix-api'
-
 export const FileExplorer = (props: FileExplorerProps) => {
   const intl = useIntl()
   const {
@@ -25,35 +18,24 @@ export const FileExplorer = (props: FileExplorerProps) => {
     files,
     flatTree,
     workspaceState,
-    toGist,
     addMenuItems,
     removeMenuItems,
     handleContextMenu,
-    handleNewFileInput,
-    handleNewFolderInput,
     handleMultiCopies,
     handlePasteClick,
     handleCopyClick,
     deletePath,
-    uploadFile,
-    uploadFolder,
     fileState,
     canPaste,
     feTarget,
-    setFeTarget,
-    setHasCopied
+    setFeTarget
   } = props
   const [state, setState] = useState<WorkSpaceState>(workspaceState)
   const treeRef = useRef<HTMLDivElement>(null)
   const [cutActivated, setCutActivated] = useState(false)
 
-  const { plugin, dispatchRevealElectronFolderInExplorer } = useContext(FileSystemContext)
-  const appContext = useContext(AppContext)
-  const { trackMatomoEvent: baseTrackEvent } = useContext(TrackingContext)
-  const trackMatomoEvent = <T extends FileExplorerEvent = FileExplorerEvent>(event: T) => baseTrackEvent?.<T>(event)
+  const { plugin } = useContext(FileSystemContext)
   const [filesSelected, setFilesSelected] = useState<string[]>([])
-  const feWindow = (window as any)
-  const [workspaceDetails, setWorkspaceDetails] = useState({ name: '', isLocalhost: false, absolutePath: '' });
 
   useEffect(() => {
     if (contextMenuItems) {
@@ -129,7 +111,6 @@ export const FileExplorer = (props: FileExplorerProps) => {
     if (treeRef.current) {
       const deleteKeyPressHandler = async (eve: KeyboardEvent) => {
         if (eve.key === 'Delete' ) {
-          trackMatomoEvent({ category: 'fileExplorer', action: 'deleteKey', name: 'deletePath', isClick: false })
           setState((prevState) => {
             return { ...prevState, deleteKey: true }
           })
@@ -138,7 +119,6 @@ export const FileExplorer = (props: FileExplorerProps) => {
         }
         if (eve.metaKey) {
           if (eve.key === 'Backspace') {
-            trackMatomoEvent({ category: 'fileExplorer', action: 'osxDeleteKey', name: 'deletePath', isClick: false })
             setState((prevState) => {
               return { ...prevState, deleteKey: true }
             })
@@ -184,7 +164,6 @@ export const FileExplorer = (props: FileExplorerProps) => {
     if (treeRef.current) {
       const F2KeyPressHandler = async (eve: KeyboardEvent) => {
         if (eve.key === 'F2' ) {
-          trackMatomoEvent({ category: 'fileExplorer', action: 'f2ToRename', name: 'RenamePath', isClick: false })
           await performRename()
           setState((prevState) => {
             return { ...prevState, F2Key: true }
@@ -215,10 +194,8 @@ export const FileExplorer = (props: FileExplorerProps) => {
       if (feTarget?.length > 0 && feTarget[0]?.key.length > 0) {
         if (feTarget?.length > 1) {
           handleMultiCopies(feTarget)
-          setHasCopied(false)
         } else {
           handleCopyClick(feTarget[0].key, feTarget[0].type)
-          setHasCopied(false)
         }
       }
     }
@@ -273,7 +250,6 @@ export const FileExplorer = (props: FileExplorerProps) => {
       const CopyComboHandler = async (eve: KeyboardEvent) => {
         if ((eve.metaKey || eve.ctrlKey) && (eve.key === 'c' || eve.code === 'KeyC')) {
           await performCopy()
-          trackMatomoEvent({ category: 'fileExplorer', action: 'copyCombo', name: 'copyFilesOrFile', isClick: false })
           return
         }
       }
@@ -281,7 +257,6 @@ export const FileExplorer = (props: FileExplorerProps) => {
       const CutHandler = async (eve: KeyboardEvent) => {
         if ((eve.metaKey || eve.ctrlKey) && (eve.key === 'x' || eve.code === 'KeyX')) {
           await performCut()
-          trackMatomoEvent({ category: 'fileExplorer', action: 'cutCombo', name: 'cutFilesOrFile', isClick: false })
           return
         }
       }
@@ -289,7 +264,6 @@ export const FileExplorer = (props: FileExplorerProps) => {
       const pasteHandler = async (eve: KeyboardEvent) => {
         if ((eve.metaKey || eve.ctrlKey) && (eve.key === 'v' || eve.code === 'KeyV')) {
           performPaste()
-          trackMatomoEvent({ category: 'fileExplorer', action: 'pasteCombo', name: 'PasteCopiedContent', isClick: false })
           return
         }
       }
@@ -477,20 +451,6 @@ export const FileExplorer = (props: FileExplorerProps) => {
     }
   }
 
-  const handleFileExplorerMenuClick = (e: SyntheticEvent) => {
-    e.stopPropagation()
-    if (e && (e.target as any).getAttribute('data-id') === 'fileExplorerUploadFileuploadFile') return // we don't want to let propagate the input of type file
-    if (e && (e.target as any).getAttribute('data-id') === 'fileExplorerFileUpload') return // we don't want to let propagate the input of type file
-    let expandPath = []
-
-    if (!props.expandPath.includes(ROOT_PATH)) {
-      expandPath = [ROOT_PATH, ...new Set([...props.expandPath])]
-    } else {
-      expandPath = [...new Set(props.expandPath.filter((key) => key && typeof key === 'string'))]
-    }
-    props.dispatchHandleExpandPath(expandPath)
-  }
-
   /**
    * This offers the ability to move a file to a new location
    * without showing a modal dialong to the user.
@@ -571,21 +531,9 @@ export const FileExplorer = (props: FileExplorerProps) => {
         if (state.focusEdit.element !== path) handleClickFolder(path, type)
 
       }
-      if (props.showIconsMenu === true) props.hideIconsMenu(!props.showIconsMenu)
     }
 
   }
-
-  useEffect(() => {
-    const workSpaceName = async () => {
-
-      const result = await plugin.call('filePanel', 'getCurrentWorkspace')
-      if (result === undefined || result === null)
-        setWorkspaceDetails({ name: 'nothingSet', isLocalhost: true, absolutePath: '' })
-      setWorkspaceDetails(result as any)
-    }
-    workSpaceName()
-  }, [name])
 
   return (
     <div className="h-100 remixui_treeview" data-id="filePanelFileExplorerTree">
@@ -596,16 +544,6 @@ export const FileExplorer = (props: FileExplorerProps) => {
       }}
       className="h-100 ms-0"
       >
-
-        <div key={`treeViewLiMenu`} data-id={`treeViewLiMenu`}>
-          <div
-            key={`treeViewDivMenu`}
-            data-id={`treeViewDivMenu`}
-            className={`d-flex flex-row align-items-center`}
-          >
-
-          </div>
-        </div>
         <FlatTree
           handleTreeClick={handleTreeClick}
           focusEdit={state.focusEdit}
@@ -629,16 +567,10 @@ export const FileExplorer = (props: FileExplorerProps) => {
           editPath={props.editModeOn}
           fileTarget={feTarget}
           setTargetFiles={setFeTarget}
-          workspaceDetails={workspaceDetails}
+          rootName={name}
         />
       </div>
     </div>
-  )
-}
-
-export const MessageWrapper = () => {
-  return (
-    <p>e.g ipfs://QmQQfBMkpDgmxKzYaoAtqfaybzfgGm9b2LWYyT56Chv6xH</p>
   )
 }
 

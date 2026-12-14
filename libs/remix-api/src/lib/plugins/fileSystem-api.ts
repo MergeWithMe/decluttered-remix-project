@@ -7,7 +7,6 @@ export interface IExtendedFileSystem extends IFileSystem {
     /** Compare the differences between two files */
     diff(change: commitChange): Promise<void>
     refresh(): Promise<void>
-    hasGitSubmodules(): Promise<boolean>
     isGitRepo(): Promise<boolean>
     isDirectory(string): Promise<boolean>
     exists(file: string): Promise<boolean>

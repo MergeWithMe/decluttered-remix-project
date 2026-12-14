@@ -4,31 +4,16 @@ import ReactMarkdown from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
-import '../css/helper.css'
+import '../css/markdown.css'
 
-export function normalizeMarkdown(input: string): string {
+function normalizeMarkdown(input: string): string {
   if (typeof input !== 'string') {
     return ''
   }
-  let result = input
+  return input
     .trim()
     .replace(/\n{2,}/g, '\n\n')
     .replace(/[ \t]+$/gm, '')
-
-  // Close any unclosed code fences (critical during streaming)
-  const fenceMatches = result.match(/^```/gm)
-  if (fenceMatches && fenceMatches.length % 2 !== 0) {
-    result += '\n```'
-  }
-
-  // Close unclosed inline code spans on the last line
-  const lastLine = result.split('\n').pop() || ''
-  const backtickCount = (lastLine.match(/`/g) || []).length
-  if (backtickCount % 2 !== 0) {
-    result += '`'
-  }
-
-  return result
 }
 
 export function RemixMdRenderer({ markDownContent, theme }: { markDownContent: string, theme: string }): React.ReactNode {
@@ -38,7 +23,6 @@ export function RemixMdRenderer({ markDownContent, theme }: { markDownContent: s
       remarkPlugins={[[remarkGfm, {}]]}
       remarkRehypeOptions={{}}
       rehypePlugins={[rehypeRaw, rehypeSanitize]}
-      linkTarget="_blank"
       components={{
       // Code blocks and inline code
         code({ node, inline, className, children, ...props }) {
@@ -47,16 +31,16 @@ export function RemixMdRenderer({ markDownContent, theme }: { markDownContent: s
           const language = match ? match[1] : ''
           if (inline) {
             return (
-              <code className="ai-inline-code" {...props}>
+              <code className="md-inline-code" {...props}>
                 {text}
               </code>
             )
           }
           return (
-            <div className="ai-code-block-wrapper">
+            <div className="md-code-block-wrapper">
               {language && (
-                <div className={`ai-code-header ${theme === 'Dark' ? 'text-white' : 'text-dark'}`}>
-                  <span className="ai-code-language">{language}</span>
+                <div className={`md-code-header ${theme === 'Dark' ? 'text-white' : 'text-dark'}`}>
+                  <span className="md-code-language">{language}</span>
                   <button
                     type="button"
                     className="btn btn-sm btn-outline-info border border-info"
@@ -69,13 +53,13 @@ export function RemixMdRenderer({ markDownContent, theme }: { markDownContent: s
               {!language && (
                 <button
                   type="button"
-                  className="ai-copy-btn ai-copy-btn-absolute"
+                  className="md-copy-btn md-copy-btn-absolute"
                   onClick={() => copy(text)}
                 >
                   <i className="fa-regular fa-copy"></i>
                 </button>
               )}
-              <pre className="ai-code-pre">
+              <pre className="md-code-pre">
                 <code className={className}>{text}</code>
               </pre>
             </div>
@@ -83,76 +67,75 @@ export function RemixMdRenderer({ markDownContent, theme }: { markDownContent: s
         },
         // Paragraphs
         p: ({ node, ...props }) => (
-          <p className="ai-paragraph" {...props} />
+          <p className="md-paragraph" {...props} />
         ),
         // Headings
         h1: ({ node, ...props }) => (
-          <h1 className="ai-heading ai-h1 fs-5 mb-1" {...props} />
+          <h1 className="md-heading md-h1 fs-5 mb-1" {...props} />
         ),
         h2: ({ node, ...props }) => (
-          <h2 className="ai-heading ai-h2 fs-5 mb-1" {...props} />
+          <h2 className="md-heading md-h2 fs-5 mb-1" {...props} />
         ),
         h3: ({ node, ...props }) => (
-          <h3 className="ai-heading ai-h3 fs-5 mb-1" {...props} />
+          <h3 className="md-heading md-h3 fs-5 mb-1" {...props} />
         ),
         h4: ({ node, ...props }) => (
-          <h4 className="ai-heading ai-h4 fs-6 mb-1" {...props} />
+          <h4 className="md-heading md-h4 fs-6 mb-1" {...props} />
         ),
         h5: ({ node, ...props }) => (
-          <h5 className="ai-heading ai-h5 fs-6 mb-1" {...props} />
+          <h5 className="md-heading md-h5 fs-6 mb-1" {...props} />
         ),
         h6: ({ node, ...props }) => (
-          <h6 className="ai-heading ai-h6 fs-6 mb-1" {...props} />
+          <h6 className="md-heading md-h6 fs-6 mb-1" {...props} />
         ),
         // Lists
         ul: ({ node, ...props }) => (
-          <ul className="ai-list ai-list-unordered" {...props} />
+          <ul className="md-list md-list-unordered" {...props} />
         ),
         ol: ({ node, ...props }) => (
-          <ol className="ai-list ai-list-ordered" {...props} />
+          <ol className="md-list md-list-ordered" {...props} />
         ),
         li: ({ node, ordered, ...props }) => (
-          <li className="ai-list-item" {...props} />
+          <li className="md-list-item" {...props} />
         ),
-        // Links
-        a: ({ node, ...props }) => (
-          <a className="ai-link" target="_blank" rel="noopener noreferrer" {...props} />
-        ),
+        // Links and images of a readme point to the web, only their text is shown
+        a: ({ children }) => <span>{children}</span>,
+        img: ({ alt }) => <span>{alt}</span>,
         // Blockquotes
         blockquote: ({ node, ...props }) => (
-          <blockquote className="ai-blockquote" {...props} />
+          <blockquote className="md-blockquote" {...props} />
         ),
         // Tables
         table: ({ node, ...props }) => (
-          <div className="ai-table-wrapper">
-            <table className="ai-table" {...props} />
+          <div className="md-table-wrapper">
+            <table className="md-table" {...props} />
           </div>
         ),
         thead: ({ node, ...props }) => (
-          <thead className="ai-table-head" {...props} />
+          <thead className="md-table-head" {...props} />
         ),
         tbody: ({ node, ...props }) => (
-          <tbody className="ai-table-body" {...props} />
+          <tbody className="md-table-body" {...props} />
         ),
         tr: ({ node, ...props }) => (
-          <tr className="ai-table-row" {...props} />
+          <tr className="md-table-row" {...props} />
         ),
         th: ({ node, ...props }) => (
-          <th className="ai-table-header-cell" {...props} />
+          <th className="md-table-header-cell" {...props} />
         ),
         td: ({ node, ...props }) => (
-          <td className="ai-table-cell" {...props} />
+          <td className="md-table-cell" {...props} />
         ),
         // Horizontal rule
         hr: ({ node, ...props }) => (
-          <hr className="ai-divider" {...props} />
+          <hr className="md-divider" {...props} />
         ),
         // Strong and emphasis
         strong: ({ node, ...props }) => (
-          <strong className="ai-strong" {...props} />
+          <strong className="md-strong" {...props} />
         ),
         em: ({ node, ...props }) => (
-          <em className="ai-emphasis" {...props} />
+          <em className="md-emphasis" {...props} />
         )
       }}
     >

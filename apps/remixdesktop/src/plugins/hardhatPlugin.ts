@@ -1,16 +1,16 @@
 import { Profile } from "@remixproject/plugin-utils";
-import { ElectronBasePlugin, ElectronBasePluginClient } from "@remixproject/plugin-electron"
+import { ElectronBasePlugin } from "@remixproject/plugin-electron"
 import chokidar from 'chokidar'
 import { ElectronBasePluginRemixdClient } from "../lib/remixd"
 import fs from 'fs'
 import * as utils from '../lib/utils'
 
-import { basename, join } from "path";
-import { spawn } from "child_process";
+import { basename, dirname, join } from "path";
+
 const profile: Profile = {
     name: 'hardhat',
-    displayName: 'electron slither',
-    description: 'electron slither',
+    displayName: 'electron hardhat',
+    description: 'electron hardhat',
 }
 
 export class HardhatPlugin extends ElectronBasePlugin {
@@ -19,15 +19,31 @@ export class HardhatPlugin extends ElectronBasePlugin {
         super(profile, clientProfile, HardhatPluginClient)
         this.methods = [...super.methods]
     }
+
+    async closeClient(webContentsId: number): Promise<boolean> {
+        const client = this.clients.find((c) => c.webContentsId === webContentsId)
+        await super.closeClient(webContentsId)
+        if (client && client.watcher) await client.watcher.close()
+        return true
+    }
 }
 
 const clientProfile: Profile = {
     name: 'hardhat',
     displayName: 'electron hardhat',
     description: 'electron hardhat',
-    methods: ['sync', 'compile', 'runCommand']
+    methods: ['sync', 'compile']
 }
 
+const isWindows = process.platform === 'win32'
+
+/** The Hardhat that is installed in the project, npx would offer to download one. */
+const findHardhat = (folder: string): string | null => {
+    const bin = join(folder, 'node_modules', '.bin', isWindows ? 'hardhat.cmd' : 'hardhat')
+    if (fs.existsSync(bin)) return bin
+    const parent = dirname(folder)
+    return parent === folder ? null : findHardhat(parent)
+}
 
 class HardhatPluginClient extends ElectronBasePluginRemixdClient {
     watcher: chokidar.FSWatcher
@@ -72,32 +88,14 @@ class HardhatPluginClient extends ElectronBasePluginRemixdClient {
         }
       }
     
-    compile() {
-      return new Promise((resolve, reject) => {
-        const cmd = `npx hardhat compile`
-        this.call('terminal', 'log', { type: 'log', value: `running ${cmd}` })
-        const options = { cwd: this.currentSharedFolder, shell: true }
-        const child = spawn(cmd, options)
-        let error = ''
-        child.stdout.on('data', (data) => {
-            if (data.toString().includes('Error')) {
-                this.call('terminal', 'log', { type: 'error', value: `${data.toString()}` })
-            } else {
-                const msg = `${data.toString()}`
-                console.log('\x1b[32m%s\x1b[0m', msg)
-                this.call('terminal', 'log', { type: 'log', value: msg })
-            }
-        })
-        child.stderr.on('data', (err) => {
-            error += err.toString() + '\n'
-            this.call('terminal', 'log', { type: 'error', value: `${err.toString()}` })
-        })
-        child.on('close', async () => {
-            const currentFile = await this.call('fileManager', 'getCurrentFile')
-            this.emitContract(basename(currentFile))
-            resolve('')
-        })
-      })
+    async compile() {
+      const missing = 'Hardhat is not installed in this project. Remix Local does not download packages, install the project dependencies yourself first.'
+      const hardhat = this.currentSharedFolder && findHardhat(this.currentSharedFolder)
+      if (!hardhat) throw new Error(missing)
+      const failed = 'hardhat compile failed. Missing compiler versions are not downloaded, install them yourself if the output above asks for one.'
+      // .cmd files only start in a shell
+      await this.runTool(isWindows ? `"${hardhat}"` : hardhat, ['compile'], { missing, failed }, isWindows)
+      await this.sync()
     }
 
     private async emitContract(file: string) {
@@ -143,53 +141,6 @@ class HardhatPluginClient extends ElectronBasePluginRemixdClient {
       console.log('syncing Hardhet with Remix...')
       const currentFile = await this.call('fileManager', 'getCurrentFile')
       this.emitContract(basename(currentFile))
-    }
-
-    runCommand(commandArgs: string) {
-      return new Promise((resolve, reject) => {
-        // Validate that the command is a Hardhat command
-        const commandParts = commandArgs.trim().split(' ')
-
-        // Allow 'npx hardhat' or 'hardhat' commands
-        if (commandParts[0] === 'npx' && commandParts[1] !== 'hardhat') {
-          reject(new Error('Command must be an npx hardhat command'))
-          return
-        } else if (commandParts[0] !== 'npx' && commandParts[0] !== 'hardhat') {
-          reject(new Error('Command must be a hardhat command (use "npx hardhat" or "hardhat")'))
-          return
-        }
-
-        const cmd = commandArgs
-        this.call('terminal', 'log', { type: 'log', value: `running ${cmd}` })
-        const options = { cwd: this.currentSharedFolder, shell: true }
-        const child = spawn(cmd, options)
-        let stdout = ''
-        let stderr = ''
-
-        child.stdout.on('data', (data) => {
-          const output = data.toString()
-          stdout += output
-          this.call('terminal', 'log', { type: 'log', value: output })
-        })
-
-        child.stderr.on('data', (err) => {
-          const output = err.toString()
-          stderr += output
-          this.call('terminal', 'log', { type: 'error', value: output })
-        })
-
-        child.on('close', (code) => {
-          if (code === 0) {
-            resolve({ stdout, stderr, exitCode: code })
-          } else {
-            reject(new Error(`Command failed with exit code ${code}: ${stderr}`))
-          }
-        })
-
-        child.on('error', (err) => {
-          reject(err)
-        })
-      })
     }
 
     async feedContractArtifactFile(artifactContent, compilationResultPart) {

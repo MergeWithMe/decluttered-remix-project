@@ -1,7 +1,6 @@
 import { ContractTypeStrategy } from '../../types/template-explorer-types'
-import { erc1155, erc20, erc721 } from '@openzeppelin/wizard';
-import type { Access } from '@openzeppelin/wizard';
-import type { Upgradeable } from '@openzeppelin/wizard';
+import { erc1155, erc20, erc721 } from '@openzeppelin/wizard'
+import type { Access, Upgradeable } from '@openzeppelin/wizard'
 
 function getAccess(contractAccessControl: string): Access {
   if (contractAccessControl === 'ownable' || contractAccessControl === 'roles' || contractAccessControl === 'managed') {

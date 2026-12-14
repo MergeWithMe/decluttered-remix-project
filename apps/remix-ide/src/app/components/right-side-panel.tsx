@@ -1,12 +1,10 @@
 // eslint-disable-next-line no-use-before-define
 import React from 'react'
 import { AbstractPanel } from './panel'
-import { PluginRecord, RemixPluginPanel } from '@remix-ui/panel'
+import { RemixPluginPanel } from '@remix-ui/panel'
 import packageJson from '../../../../../package.json'
 import { RemixUIPanelHeader } from '@remix-ui/panel'
 import { PluginViewWrapper } from '@remix-ui/helper'
-import { trackMatomoEvent } from '@remix-api'
-
 const rightSidePanel = {
   name: 'rightSidePanel',
   displayName: 'Right Side Panel',
@@ -25,19 +23,11 @@ export class RightSidePanel extends AbstractPanel {
   highlightStamp: number = 0
   hiddenPlugin: any = null
   isHidden: boolean = true
-  // Generic "maximize the pinned plugin" state (CSS-based). Not used for the
-  // AI assistant, whose maximize is "AI mode" (chat moved to the center panel),
-  // owned by the remixaiassistant plugin and mirrored in `aiModeActive`.
   isMaximized: boolean = false
   maximizedState: { leftPanelHidden: boolean, terminalPanelHidden: boolean }
-  aiModeActive: boolean = false
-  // Whether entering AI mode is what hid this panel, so leaving it re-shows it.
-  aiModeHidPanel: boolean = false
-  desktopClientMode: boolean = false
 
-  constructor(desktopClientMode: boolean) {
+  constructor() {
     super(rightSidePanel)
-    this.desktopClientMode = desktopClientMode
     this.isHidden = true
     this.hiddenPlugin = null
     this.isMaximized = false
@@ -47,25 +37,14 @@ export class RightSidePanel extends AbstractPanel {
   async onActivation() {
     this.renderComponent()
 
-    // Restore pinned plugin from localStorage if panel was previously deactivated
     const panelStatesStr = window.localStorage.getItem('panelStates')
     const panelStates = panelStatesStr ? JSON.parse(panelStatesStr) : {}
-    if (panelStates.rightSidePanel?.pluginProfile) {
-      const profile = panelStates.rightSidePanel.pluginProfile
-      // Check if the plugin view needs to be restored
-      if (!this.plugins[profile.name]) {
-        try {
-          // The plugin should already be activated, just need to get its view
-          const isActive = await this.call('manager', 'isActive', profile.name)
-          if (isActive) {
-            // Plugin is active, get its view and add it to the panel
-            // Note: The view will be added via the normal plugin activation flow
-            // This ensures the panel knows about the pinned plugin
-          }
-        } catch (e) {
-          console.warn('Could not restore pinned plugin on rightSidePanel activation:', e)
-        }
-      }
+
+    // a saved session may have pinned a plugin that is not part of this build
+    const pinnedProfile = panelStates.rightSidePanel?.pluginProfile
+    if (pinnedProfile && !(await this.call('manager', 'getProfile', pinnedProfile.name))) {
+      panelStates.rightSidePanel = { isHidden: true, pluginProfile: null }
+      window.localStorage.setItem('panelStates', JSON.stringify(panelStates))
     }
 
     this.on('sidePanel', 'pluginDisabled', (name: string) => {
@@ -74,10 +53,6 @@ export class RightSidePanel extends AbstractPanel {
         this.events.emit('unPinnedPlugin', name)
         super.remove(name)
       }
-    })
-
-    this.on('remixaiassistant', 'aiModeChanged', (active: boolean) => {
-      this.onAIModeChanged(active)
     })
 
     // Generic maximize hides the terminal; showing it again restores.
@@ -102,7 +77,6 @@ export class RightSidePanel extends AbstractPanel {
     })
 
     // Initialize isHidden state from panelStates in localStorage
-    // Reuse panelStates from earlier in the function
     if (panelStates.rightSidePanel) {
       // If no plugin profile exists, ensure the panel is hidden
       if (!panelStates.rightSidePanel.pluginProfile) {
@@ -120,16 +94,14 @@ export class RightSidePanel extends AbstractPanel {
 
       // Sync DOM state with localStorage state
       const pinnedPanel = document.querySelector('#right-side-panel')
-      if (this.isHidden || this.desktopClientMode) {
+      if (this.isHidden) {
         pinnedPanel?.classList.add('d-none')
-        trackMatomoEvent(this, { category: 'topbar', action: 'rightSidePanel', name: 'hiddenOnLoad', isClick: false })
         this.emit('rightSidePanelHidden')
         this.events.emit('rightSidePanelHidden')
       } else {
         // Explicitly remove d-none class when panel should be visible
         pinnedPanel?.classList.remove('d-none')
         if (panelStates.rightSidePanel.pluginProfile) {
-          trackMatomoEvent(this, { category: 'topbar', action: 'rightSidePanel', name: 'shownOnLoad', isClick: false })
           this.emit('rightSidePanelShown')
           this.events.emit('rightSidePanelShown')
         }
@@ -152,7 +124,6 @@ export class RightSidePanel extends AbstractPanel {
       window.localStorage.setItem('panelStates', JSON.stringify(panelStates))
       const pinnedPanel = document.querySelector('#right-side-panel')
       pinnedPanel?.classList.add('d-none')
-      trackMatomoEvent(this, { category: 'topbar', action: 'rightSidePanel', name: 'InitializeDefaultAndHiddenOnLoad', isClick: false })
       this.emit('rightSidePanelHidden')
       this.events.emit('rightSidePanelHidden')
     }
@@ -170,15 +141,7 @@ export class RightSidePanel extends AbstractPanel {
       await this.maximizePanel()
     }
 
-    if (this.aiModeActive && activePlugin === 'remixaiassistant') {
-      // AI mode: the chat is shown in the center panel but its view (and its
-      // live React instance) still lives here. Keep it mounted but inactive
-      // instead of sending it to the left panel; it docks there when AI mode
-      // ends (see onAIModeChanged).
-      this.plugins[activePlugin].active = false
-      this.plugins[activePlugin].pinned = false
-      this.aiModeHidPanel = false
-    } else if (activePlugin) {
+    if (activePlugin) {
       await this.call('sidePanel', 'unPinView', this.plugins[activePlugin].profile, this.plugins[activePlugin].view)
       this.remove(activePlugin)
     }
@@ -193,7 +156,7 @@ export class RightSidePanel extends AbstractPanel {
     // Keep panel hidden only if we're re-pinning the exact same plugin that was explicitly hidden
     const shouldStayHidden = this.isHidden && this.hiddenPlugin && this.hiddenPlugin.name === profile.name
 
-    if (shouldStayHidden || this.desktopClientMode) {
+    if (shouldStayHidden) {
       // Keep the panel hidden for the same plugin
       pinnedPanel?.classList.add('d-none')
       this.hiddenPlugin = profile
@@ -206,7 +169,6 @@ export class RightSidePanel extends AbstractPanel {
       this.events.emit('rightSidePanelShown')
       this.emit('rightSidePanelShown')
     }
-    trackMatomoEvent(this, { category: 'topbar', action: 'rightSidePanel', name: 'shownOnPluginPinned', isClick: false })
     // Save pinned plugin profile to panelStates
     const updatedPanelStates = JSON.parse(window.localStorage.getItem('panelStates') || '{}')
     updatedPanelStates.rightSidePanel = {
@@ -241,7 +203,6 @@ export class RightSidePanel extends AbstractPanel {
       pluginProfile: null
     }
     window.localStorage.setItem('panelStates', JSON.stringify(panelStates))
-    trackMatomoEvent(this, { category: 'topbar', action: 'rightSidePanel', name: 'hiddenOnPluginUnpinned', isClick: false })
     this.renderComponent()
     this.events.emit('unPinnedPlugin', profile)
     this.emit('unPinnedPlugin', profile)
@@ -265,7 +226,6 @@ export class RightSidePanel extends AbstractPanel {
       // Ensure the panel is hidden and toggle icon is off
       if (!this.isHidden) {
         this.isHidden = true
-        trackMatomoEvent(this, { category: 'topbar', action: 'rightSidePanel', name: 'hiddenOnToggleIconClickAndNoPluginPinned', isClick: false })
         pinnedPanel?.classList.add('d-none')
         this.emit('rightSidePanelHidden')
         this.events.emit('rightSidePanelHidden')
@@ -279,17 +239,9 @@ export class RightSidePanel extends AbstractPanel {
       return
     }
 
-    // AI mode with the chat pinned here: its content is in the center panel, so
-    // there is nothing to show. Stay in AI mode (the toggle never exits it).
-    if (this.isHidden && this.aiModeActive && currentPlugin === 'remixaiassistant') {
-      this.call('notification', 'toast', 'RemixAI is open in AI mode. Pin a plugin to use the Right Side Panel.')
-      return
-    }
-
-    if (this.isHidden && !this.desktopClientMode) {
+    if (this.isHidden) {
       this.isHidden = false
       pinnedPanel?.classList.remove('d-none')
-      trackMatomoEvent(this, { category: 'topbar', action: 'rightSidePanel', name: 'shownOnToggleIconClick', isClick: false })
       this.emit('rightSidePanelShown')
       this.events.emit('rightSidePanelShown')
     } else {
@@ -302,7 +254,6 @@ export class RightSidePanel extends AbstractPanel {
       this.isHidden = true
       this.hiddenPlugin = pluginProfile
       pinnedPanel?.classList.add('d-none')
-      trackMatomoEvent(this, { category: 'topbar', action: 'rightSidePanel', name: 'hiddenOnToggleIconClick', isClick: false })
       this.emit('rightSidePanelHidden')
       this.events.emit('rightSidePanelHidden')
     }
@@ -323,17 +274,7 @@ export class RightSidePanel extends AbstractPanel {
     return this.isMaximized
   }
 
-  /**
-   * Header maximize button. For the AI assistant this toggles "AI mode" (owned
-   * by the remixaiassistant plugin; this panel reacts in onAIModeChanged). Any
-   * other pinned plugin keeps the generic CSS-based "blow up the right panel".
-   */
   async maximizePanel() {
-    if (!this.isMaximized && this.currentFocus() === 'remixaiassistant') {
-      await this.call('remixaiassistant', this.aiModeActive ? 'restorePanel' : 'maximizePanel')
-      return
-    }
-
     if (!this.isMaximized) {
       const leftPanelHidden = await this.call('sidePanel', 'isPanelHidden')
       const terminalPanelHidden = await this.call('terminal', 'isPanelHidden')
@@ -343,7 +284,6 @@ export class RightSidePanel extends AbstractPanel {
       document.querySelector('#main-panel')?.classList.add('d-none')
       document.querySelector('#right-side-panel')?.classList.add('right-panel-maximized')
       this.isMaximized = true
-      trackMatomoEvent(this, { category: 'topbar', action: 'rightSidePanel', name: 'maximized', isClick: false })
       this.emit('rightSidePanelMaximized')
       this.events.emit('rightSidePanelMaximized')
     } else {
@@ -354,7 +294,6 @@ export class RightSidePanel extends AbstractPanel {
       document.querySelector('#main-panel')?.classList.remove('d-none')
       document.querySelector('#right-side-panel')?.classList.remove('right-panel-maximized')
       this.isMaximized = false
-      trackMatomoEvent(this, { category: 'topbar', action: 'rightSidePanel', name: 'restored', isClick: false })
       this.emit('rightSidePanelRestored')
       this.events.emit('rightSidePanelRestored')
     }
@@ -362,79 +301,16 @@ export class RightSidePanel extends AbstractPanel {
     this.renderComponent()
   }
 
-  async onAIModeChanged (active: boolean) {
-    this.aiModeActive = active
-    const ai = this.plugins['remixaiassistant']
-
-    if (active) {
-      // AI mode takes the whole workspace: collapse this panel whatever it
-      // shows (the chat moved to the center; any other plugin comes back on exit).
-      if (!this.isHidden) {
-        this.aiModeHidPanel = true
-        await this.togglePanel()
-      }
-      return
-    }
-
-    const hidPanel = this.aiModeHidPanel
-    this.aiModeHidPanel = false
-    if (!ai) {
-      // Chat is docked in the left panel: just bring back the plugin shown here.
-      if (hidPanel && this.isHidden) await this.togglePanel()
-      return
-    }
-
-    const otherActive = Object.keys(this.plugins).some((name) => name !== 'remixaiassistant' && this.plugins[name].active)
-    if (!ai.active && otherActive) {
-      // Another plugin was pinned here during AI mode: it keeps this panel and
-      // the chat docks into the left panel (registered without taking focus).
-      super.remove('remixaiassistant')
-      this.renderComponent()
-      await this.call('sidePanel', 'addView', ai.profile, ai.view)
-      return
-    }
-
-    if (!ai.active) {
-      // A plugin pinned during AI mode was moved away again: the chat takes
-      // this panel back.
-      ai.active = true
-      ai.pinned = true
-      this.hiddenPlugin = null
-      this.isHidden = false
-      document.querySelector('#right-side-panel')?.classList.remove('d-none')
-      const panelStates = JSON.parse(window.localStorage.getItem('panelStates') || '{}')
-      panelStates.rightSidePanel = { isHidden: false, pluginProfile: ai.profile }
-      window.localStorage.setItem('panelStates', JSON.stringify(panelStates))
-      this.renderComponent()
-      this.events.emit('pinnedPlugin', ai.profile, false)
-      this.emit('pinnedPlugin', ai.profile, false)
-      this.events.emit('rightSidePanelShown')
-      this.emit('rightSidePanelShown')
-      return
-    }
-
-    if (hidPanel && this.isHidden) {
-      await this.togglePanel()
-    }
-  }
-
   highlight () {
-    // AI mode: the chat is already shown in the center panel — don't reveal its
-    // (now empty) container here, just focus the prompt.
-    if (this.aiModeActive && this.currentFocus() === 'remixaiassistant') {
-      this.call('remixaiassistant', 'focusChatInput')
-      return
-    }
     // If the right side panel is hidden, unhide it when a pinned icon is clicked
     const pinnedPanel = document.querySelector('#right-side-panel')
     const isPanelHiddenInDOM = pinnedPanel?.classList.contains('d-none')
 
     // Check both the state variable and actual DOM state to ensure proper visibility
-    if ((this.isHidden || isPanelHiddenInDOM) && !this.desktopClientMode) {
+    if (this.isHidden || isPanelHiddenInDOM) {
       this.isHidden = false
       this.hiddenPlugin = null
       pinnedPanel?.classList.remove('d-none')
-      trackMatomoEvent(this, { category: 'topbar', action: 'rightSidePanel', name: 'shownOnVerticalIconClick', isClick: false })
       this.emit('rightSidePanelShown')
       this.events.emit('rightSidePanelShown')
 

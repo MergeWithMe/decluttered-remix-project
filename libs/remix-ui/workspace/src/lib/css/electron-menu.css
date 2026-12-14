@@ -41,8 +41,7 @@
 
 /* Main action buttons styling */
 [data-id="openFolderButton"],
-[data-id="createWorkspaceButton"],
-[data-id="cloneFromGitButton"] {
+[data-id="createWorkspaceButton"] {
   width: 100%;
 }
 
@@ -67,16 +66,4 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-}
-
-/* Empty state */
-.recent-folders-empty {
-  text-align: center;
-}
-
-/* Loading state */
-.recent-folders-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }

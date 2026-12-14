@@ -24,6 +24,7 @@ export class DocViewer extends PluginClient {
   async viewDocs(docs: string[]) {
     this.mdFile = docs[0]
     this.refresh()
+    clearInterval(this.refreshId)
     this.refreshId = setInterval(async () => {
       this.refresh()
     }, 500)

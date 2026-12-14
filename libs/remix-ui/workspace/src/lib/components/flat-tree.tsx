@@ -1,5 +1,4 @@
-import React, { SyntheticEvent, useEffect, useRef, useState, RefObject, useMemo, useContext, Dispatch } from 'react'
-import { Popover } from 'react-bootstrap'
+import React, { SyntheticEvent, useEffect, useRef, useState, RefObject, useMemo, Dispatch } from 'react'
 import { DragStructure, FileType, WorkspaceElement } from '../types'
 import { getPathIcon } from '@remix-ui/helper';
 import { Virtuoso, VirtuosoHandle } from 'react-virtuoso'
@@ -8,8 +7,6 @@ import { FlatTreeDrop } from './flat-tree-drop';
 import { getEventTarget } from '../utils/getEventTarget';
 import { fileDecoration, FileDecorationIcons } from '@remix-ui/file-decorators';
 import { FileHoverIcons } from './file-explorer-hovericons';
-import { deletePath, getWorkspaces } from '../actions';
-import { FileSystemContext } from '../contexts';
 
 export default function useOnScreen(ref: RefObject<HTMLElement>) {
 
@@ -48,9 +45,7 @@ interface FlatTreeProps {
   deletePath?: (path: string | string[]) => void | Promise<void>
   editPath?: (path: string, type: string, isNew?: boolean) => void
   warnMovingItems: (srcs: string[], dests: string) => Promise<void>
-  workspaceDetails?: { name: any
-    isLocalhost: any
-    absolutePath: string }
+  rootName: string
 }
 
 let mouseTimer: any = {
@@ -59,7 +54,7 @@ let mouseTimer: any = {
 }
 
 export const FlatTree = (props: FlatTreeProps) => {
-  const { files, flatTree, expandPath, focusEdit, editModeOff, handleTreeClick, warnMovingItems, fileState, focusElement, handleClickFolder, deletePath, moveFileSilently, moveFolderSilently, setFilesSelected, workspaceDetails } = props
+  const { files, flatTree, expandPath, focusEdit, editModeOff, handleTreeClick, warnMovingItems, fileState, focusElement, handleClickFolder, deletePath, moveFileSilently, moveFolderSilently, setFilesSelected, rootName } = props
 
   const [hover, setHover] = useState<string>('')
   const [mouseOverTarget, setMouseOverTarget] = useState<{
@@ -307,7 +302,7 @@ export const FlatTree = (props: FlatTreeProps) => {
   return (<>
     <div ref={containerRef} className='h-100 mt-1'>
       <div className="d-flex flex-row gap-2 align-items-center remixui_rootFolderRow">
-        <span className="fa fa-caret-down"></span><span className="fa-regular fa-folder-open"></span><span>{workspaceDetails?.name}</span>
+        <span className="fa fa-caret-down"></span><span className="fa-regular fa-folder-open"></span><span>{rootName}</span>
       </div>
       <FlatTreeDrop
         dragSource={dragSource}

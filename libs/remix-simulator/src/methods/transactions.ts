@@ -297,7 +297,7 @@ export class Transactions {
     const address = payload.params[0]
 
     this.vmContext.vm().stateManager.getAccount(createAddressFromString(address)).then((account) => {
-      const nonce = BigInt(account.nonce).toString(10)
+      const nonce = BigInt(account?.nonce ?? 0).toString(10)
       cb(null, nonce)
     }).catch((error) => {
       cb(error)

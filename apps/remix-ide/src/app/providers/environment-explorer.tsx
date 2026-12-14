@@ -12,7 +12,6 @@ const profile = {
   icon: 'assets/img/EnvironmentExplorerLogo.webp',
   description: 'Customize the Environments list in Deploy & Run',
   location: 'mainPanel',
-  documentation: 'https://remix-ide.readthedocs.io/en/latest/run.html',
   version: packageJson.version,
   maintainedBy: 'Remix',
   permission: true,

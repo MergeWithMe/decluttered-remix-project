@@ -2,17 +2,10 @@ import { Plugin } from '@remixproject/engine'
 import { QueryParams } from '@remix-project/remix-lib'
 import { Registry } from '@remix-project/remix-lib'
 
-// Settings that must never be sourced from URL parameters.
-// A link carrying one of these names could otherwise substitute its own
-// token/endpoint and have git, Etherscan, Swarm, etc. use it silently.
+// Settings that must never be sourced from URL parameters: a link could otherwise set the author of commits.
 const URL_PARAM_DENYLIST = new Set([
-  'settings/gist-access-token',
   'settings/github-user-name',
-  'settings/github-email',
-  'settings/thegraph-access-token',
-  'settings/zkverify-api-key',
-  'settings/swarm-private-bee-address',
-  'etherscan-access-token',
+  'settings/github-email'
 ])
 
 const profile = {

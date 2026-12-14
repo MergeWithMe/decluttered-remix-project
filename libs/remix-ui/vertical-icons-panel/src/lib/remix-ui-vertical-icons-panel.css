@@ -1,21 +1,3 @@
-.remixui_homeIcon {
-    /* display: block; */
-    width: 42px;
-    height: 42px;
-    cursor: pointer;
-    justify-content: space-between;
-    align-self: center;
-}
-  .remixui_homeIcon:hover {
-    /* box-shadow: 0px 0px 14px -7px; */
-  }
-
-  .remixui_homeIcon svg path {
-    fill: var(--bs-primary);
-  }
-  .remixui_homeIcon svg polygon {
-    fill: var(--bs-primary);
-  }
   .remixui_icons {
     display: flex;
     flex-flow: column nowrap;
@@ -24,8 +6,8 @@
     position: relative;
     display: flex;
     cursor: pointer;
-    width: 36px;
-    /* height: 36px; */
+    width: 2.25rem;
+    /* height: 2.25rem; */
     align-items: center;
     justify-content: center;
      /* animation: highlight 2s forwards ; */
@@ -37,26 +19,10 @@
   }
 
   .remixui_icon img {
-    width: 24px;
-    height: 24px;
+    width: 1.5rem;
+    height: 1.5rem;
     padding: 4px;
     filter: invert(0.5);
-  }
-
-  .remixui_icon_ai {
-    position: relative;
-    display: flex;
-    cursor: pointer;
-    width: 36px;
-    /* height: 36px; */
-    align-items: center;
-    justify-content: center;
-  }
-
-  .remixui_icon_ai svg {
-    width: 24px;
-    height: 24px;
-    padding: 4px;
   }
 
   .remixui_icon_labeled {
@@ -64,14 +30,14 @@
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    width: 52px;
+    width: 3.25rem;
     height: auto;
-    /* min-height: 36px; */
+    /* min-height: 2.25rem; */
     padding-bottom: 4px;
   }
 
   .remixui_icon_label {
-    font-size: 10px;
+    font-size: 0.75rem;
     line-height: 1.15;
     width: 100%;
     margin-top: 2px;
@@ -104,10 +70,10 @@
     background-color: color-mix(in srgb, var(--bs-body-color) 10%, transparent);
   }
   .remixui_icon_row--active {
-    background-color: color-mix(in srgb, var(--icon-accent, var(--custom-primary)) 14%, transparent);
+    background-color: color-mix(in srgb, var(--custom-primary) 14%, transparent);
   }
   .remixui_icon_row--active:hover {
-    background-color: color-mix(in srgb, var(--icon-accent, var(--custom-primary)) 20%, transparent);
+    background-color: color-mix(in srgb, var(--custom-primary) 20%, transparent);
   }
   /* only recolors icons already converted to inline SVG with fill: var(--bs-secondary-color) —
      raster <img> icons keep their existing invert-filter based selected state below */
@@ -116,10 +82,9 @@
     fill: var(--custom-primary);
   }
 
-
   .remixui_icon svg {
-    width: 24px;
-    height: 24px;
+    width: 1.5rem;
+    height: 1.5rem;
     padding: 4px;
   }
   .remixui_icon[title='Settings'] {
@@ -128,49 +93,14 @@
     bottom: 0;
   }
   /* absolutely positioned so a status badge (compiling/compiled/error…) never adds to the
-     icon's own box height — it anchors to .remixui_icon/.remixui_icon_ai (position: relative) */
+     icon's own box height — it anchors to .remixui_icon(position: relative) */
   .remixui_status {
     position: absolute;
     top: -4px;
     right: -4px;
   }
-  /* attention-drawing dot for Plan & Credits — a solid dot plus an expanding, fading ring */
-  .remixui_icon_ping {
-    position: absolute;
-    top: 0;
-    right: 4px;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background-color: var(--custom-primary);
-  }
-  .remixui_icon_ping::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background-color: var(--custom-primary);
-    animation: remixui_ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
-  }
-  @keyframes remixui_ping {
-    75%, 100% {
-      transform: scale(2.4);
-      opacity: 0;
-    }
-  }
   .remixui_statusCheck {
     font-size: 1.2em;
-  }
-  .remixui_statusWithBG {
-    border-radius: 8px;
-    background-color: var(--danger);
-    color: var(--bs-light);
-    font-size: 12px;
-    height: 15px;
-    text-align: center;
-    font-weight: bold;
-    padding-left: 5px;
-    padding-right: 5px;
   }
 
   .remixui_verticalIconContextcontainer {
@@ -227,18 +157,10 @@
     padding-bottom: 4px;
     margin-bottom: 4px;
   }
-  .remixui_ai-divider {
-    border-bottom: 1px solid var(--bs-border-color);
-    /* margin: 4px 8px; */
-  }
   .remixui_icon-chevron {
     z-index: 1000;
     cursor: pointer;
     align-items: center;
-  }
-
-  .remixui_settings {
-    flex-basis: 50px;
   }
 
   .remixui_icons_height {
@@ -249,178 +171,3 @@
     list-style: none;
     margin: 0px;
   }
-
-/* ============================================================
-   Help popover — anchored to the icon-rail's bottom ? button
-   ============================================================ */
-.hm-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1040;
-}
-
-.hm-popover {
-  position: fixed;
-  bottom: 36px;
-  left: 52px;
-  width: 320px;
-  background: var(--bs-body-bg);
-  border: 1px solid var(--bs-border-color);
-  border-radius: 8px;
-  padding: 6px 0;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  z-index: 1050;
-  font-family: 'Nunito Sans', sans-serif;
-  color: var(--bs-body-color);
-  --hm-accent: var(--custom-primary);
-  --hm-hover-bg: rgba(var(--bs-body-color-rgb), 0.1);
-}
-
-.hm-section {
-  padding: 6px 4px;
-}
-.hm-section + .hm-section { border-top: 1px solid var(--bs-border-color); }
-.hm-section.hm-section-muted { padding: 8px 12px; }
-
-.hm-section-title {
-  margin: 0 0 4px;
-  padding: 4px 10px;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--bs-secondary-color);
-}
-
-.hm-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 4px;
-  margin: 0 4px;
-  color: inherit;
-  text-decoration: none;
-}
-.hm-row:hover { background: var(--hm-hover-bg); text-decoration: none; }
-
-.hm-row-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--hm-accent) 10%, transparent);
-  color: var(--hm-accent);
-  flex-shrink: 0;
-}
-
-.hm-row-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
-  min-width: 0;
-}
-.hm-row-text strong {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--bs-emphasis-color);
-}
-.hm-row-text small {
-  font-size: 11px;
-  color: var(--bs-secondary-color);
-  margin-top: 2px;
-}
-
-.hm-social {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-  padding: 4px 8px 8px;
-}
-.hm-social-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 4px;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--bs-secondary-color);
-  text-decoration: none;
-  font-size: 10px;
-  font-weight: 600;
-}
-.hm-social-btn:hover {
-  background: var(--hm-hover-bg);
-  color: var(--bs-emphasis-color);
-  text-decoration: none;
-}
-
-.hm-about-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 11px;
-}
-.hm-about-version {
-  color: var(--bs-secondary-color);
-  flex: 1;
-  min-width: 0;
-}
-.hm-about-link {
-  color: var(--hm-accent);
-  text-decoration: none;
-  font-weight: 600;
-}
-.hm-about-link:hover { text-decoration: underline; }
-
-.hm-row-cta {
-  background: color-mix(in srgb, var(--hm-accent) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--hm-accent) 30%, transparent);
-  margin: 4px 8px;
-  padding: 10px 12px;
-  border-radius: 6px;
-}
-.hm-row-cta:hover {
-  background: color-mix(in srgb, var(--hm-accent) 14%, transparent);
-  border-color: color-mix(in srgb, var(--hm-accent) 55%, transparent);
-}
-.hm-row-icon-cta {
-  background: color-mix(in srgb, var(--hm-accent) 18%, transparent);
-  color: var(--hm-accent);
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-}
-.hm-row-cta strong { color: var(--bs-emphasis-color); }
-
-.remixui_help-container {
-  flex-shrink: 0;
-  width: 50px;
-  display: flex;
-  justify-content: center;
-  padding: 6px 0;
-  z-index: 2;
-}
-
-.remixui_help-btn {
-  width: 32px;
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  color: #a2a3bd;
-  font-size: 16px;
-  padding: 0;
-}
-.remixui_help-btn:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: #d5d7e3;
-}

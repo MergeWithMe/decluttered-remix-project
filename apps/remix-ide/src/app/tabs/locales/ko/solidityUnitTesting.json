@@ -8,8 +8,6 @@
   "solidityUnitTesting.create": "생성",
   "solidityUnitTesting.generateTestsButtonTooltip": "샘플 테스트 파일 생성",
   "solidityUnitTesting.generate": "생성",
-  "solidityUnitTesting.generateTestsLinkTooltip": "문서 확인",
-  "solidityUnitTesting.howToUse": "사용 방법...",
   "solidityUnitTesting.runButtonTitle1": "테스트 실행",
   "solidityUnitTesting.runButtonTitle2": "0.4.12 보다 높은 솔리디티 컴파일러 버전을 선택하세요.",
   "solidityUnitTesting.runButtonTitle3": "선택된 솔리디티 파일 없음",

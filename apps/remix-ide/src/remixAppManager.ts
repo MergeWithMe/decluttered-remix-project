@@ -1,6 +1,5 @@
 import { Plugin, PluginManager } from '@remixproject/engine'
 import { EventEmitter } from 'events'
-import { trackMatomoEvent } from '@remix-api'
 import { QueryParams } from '@remix-project/remix-lib'
 import { IframePlugin } from '@remixproject/engine-web'
 import { Registry } from '@remix-project/remix-lib'
@@ -32,7 +31,6 @@ let requiredModules = [
   'compilerArtefacts',
   'compilerMetadata',
   'compilerloader',
-  'contextualListener',
   'editor',
   'offsetToLineColumnConverter',
   'network',
@@ -42,9 +40,7 @@ let requiredModules = [
   'contentImport',
   'blockchain',
   'web3Provider',
-  'scriptRunner',
   'scriptRunnerBridge',
-  'fetchAndCompile',
   'mainPanel',
   'hiddenPanel',
   'sidePanel',
@@ -54,19 +50,15 @@ let requiredModules = [
   'bottomBar',
   'statusBar',
   'settings',
-  'pluginManager',
   'tabs',
   'udapp',
   'dgitApi',
   'solidity',
   'solidity-logic',
-  'gistHandler',
   'layout',
   'notification',
   'permissionhandler',
-  'walkthrough',
   'storage',
-  'restorebackupzip',
   'link-libraries',
   'deploy-libraries',
   'openzeppelin-proxy',
@@ -75,8 +67,6 @@ let requiredModules = [
   'foundry-provider',
   'basic-http-provider',
   'vm-custom-fork',
-  'vm-mainnet-fork',
-  'vm-sepolia-fork',
   'vm-paris',
   'vm-london',
   'vm-berlin',
@@ -89,74 +79,32 @@ let requiredModules = [
   'codeFormatter',
   'solidityumlgen',
   'compilationDetails',
-  'vyperCompilationDetails',
-  'domainMigration',
   'contractflattener',
-  'preDeployChecks',
   'solidity-script',
   'home',
   'doc-viewer',
-  // 'doc-gen',
   'remix-templates',
-  'remixAID',
   'solhint',
   'dgit',
   'rightSidePanel',
   'pluginStateLogger',
   'environmentExplorer',
-  'templateSelection',
-  'matomo',
-  'walletconnect',
-  'popupPanel',
-  'overlay',
-  'remixAI',
-  'remixAID',
-  'remixaiassistant',
   'topbar',
   'templateexplorermodal',
-  'skillsexplorermodal',
-  'checklistexplorermodal',
-  'githubAuthHandler',
-  'desktopClient',
-  'auth',
-  'account',
-  'transactionSimulator',
-  'ensContractNames',
-  'amp',
-  'resolutionIndex',
-  'vega',
-  'chartjs',
-  'storageMonitor',
   'indexedDbCache',
-  'notificationCenter',
-  'invitationManager',
-  'membershipRequest',
-  'feedback',
   'udappEnv',
   'udappDeploy',
   'udappDeployedContracts',
   'udappTransactions',
-  'udappEez',
   'txRunner',
-  'arkivBasic',
-  'arkivNetwork',
-  'betaCornerWidget',
   'lifecycle',
-  'nudgePlugin',
-  'helpPlugin',
-  'planManager',
-  'assistantState',
-  'thegraph',
-  'base-provider-8453',
-  'base-provider-84532'
 ]
 
 // dependentModules shouldn't be manually activated (e.g hardhat is activated by remixd)
 const dependentModules = ['foundry', 'hardhat', 'truffle', 'slither']
 
-const loadLocalPlugins = ['doc-gen', 'doc-viewer', 'contract-verification', 'vyper', 'solhint', 'circuit-compiler', 'learneth', 'noir-compiler']
-
-const partnerPlugins = ['cookbookdev']
+// the only iframe plugins: built from apps/ and served from the same origin
+const bundledPlugins = ['doc-gen', 'doc-viewer', 'solhint']
 
 const sensitiveCalls = {
   fileManager: ['writeFile', 'copyFile', 'rename', 'copyDir'],
@@ -164,24 +112,14 @@ const sensitiveCalls = {
   web3Provider: ['sendAsync']
 }
 
-const isInjectedProvider = (name) => {
-  return name.startsWith('injected')
-}
-
 const isVM = (name) => {
   return name.startsWith('vm')
-}
-
-const isScriptRunner = (name) => {
-  return name.startsWith('scriptRunner')
 }
 
 export function isNative(name) {
 
   // nativePlugin allows to bypass the permission request
   const nativePlugins = [
-    'vyper',
-    'workshops',
     'debugger',
     'remixd',
     'menuicons',
@@ -202,38 +140,17 @@ export function isNative(name) {
     'rightSidePanel',
     'doc-gen',
     'doc-viewer',
-    'circuit-compiler',
     'compilationDetails',
-    'vyperCompilationDetails',
-    'domainMigration',
-    'remixGuide',
     'environmentExplorer',
-    'templateSelection',
-    'walletconnect',
-    'contract-verification',
-    'popupPanel',
-    'desktopClient',
-    'LearnEth',
-    'noir-compiler',
-    'remixaiassistant',
     'templateexplorermodal',
-    'skillsexplorermodal',
-    'amp',
-    'vega',
-    'chartjs',
-    'quick-dapp-v2',
     'udappEnv',
     'udappDeploy',
     'udappDeployedContracts',
     'udappTransactions',
-    'udappEez',
-    'preDeployChecks',
     'txRunner',
     'lifecycle',
-    'skillsexplorermodal',
-    'thegraph'
   ]
-  return nativePlugins.includes(name) || requiredModules.includes(name) || isInjectedProvider(name) || isVM(name) || isScriptRunner(name)
+  return nativePlugins.includes(name) || requiredModules.includes(name) || isVM(name)
 }
 
 /**
@@ -247,7 +164,7 @@ export function isNative(name) {
  * @returns {boolean}
  */
 export function canActivate(from, to) {
-  return ['ethdoc'].includes(from.name) || isNative(from.name) || (to && from && from.canActivate && from.canActivate.includes(to.name))
+  return isNative(from.name) || (to && from && from.canActivate && from.canActivate.includes(to.name))
 }
 
 class BaseRemixAppManager extends PluginManager {
@@ -260,16 +177,14 @@ class BaseRemixAppManager extends PluginManager {
 
 export class RemixAppManager extends BaseRemixAppManager {
   actives = []
-  pluginsDirectory: string
   event: EventEmitter
   pluginLoader: PluginLoader
   constructor() {
     super()
     this.event = new EventEmitter()
-    this.pluginsDirectory = 'https://raw.githubusercontent.com/ethereum/remix-plugins-directory/master/build/metadata.json'
     this.pluginLoader = new PluginLoader()
     if (Registry.getInstance().get('platform').api.isDesktop()) {
-      requiredModules = [...requiredModules, 'fs', 'electronTemplates', 'isogit', 'remix-templates', 'electronconfig', 'xterm', 'compilerloader', 'ripgrep', 'slither', 'remixAID', 'circom']
+      requiredModules = [...requiredModules, 'fs', 'electronTemplates', 'isogit', 'remix-templates', 'electronconfig', 'xterm', 'ripgrep', 'slither']
     }
   }
 
@@ -314,11 +229,6 @@ export class RemixAppManager extends BaseRemixAppManager {
       return true
     }
 
-    // skipping partner plugins' requests
-    if (partnerPlugins[from]) {
-      return true
-    }
-
     // ask the user for permission
     return await this.call('permissionhandler', 'askPermission', this.profiles[from], this.profiles[to], method, message, isSensitiveCall)
   }
@@ -330,8 +240,6 @@ export class RemixAppManager extends BaseRemixAppManager {
     )
     this.event.emit('activate', plugin)
     this.emit('activate', plugin)
-    if (!this.isRequired(plugin.name)) trackMatomoEvent(this, { category: 'pluginManager', action: 'activate', name: plugin.name, isClick: true })
-
     // Forward to lifecycle state machine
     try {
       const lifecycle = Registry.getInstance().get('lifecycle')
@@ -359,8 +267,6 @@ export class RemixAppManager extends BaseRemixAppManager {
       this.actives.filter((plugin) => !this.isDependent(plugin))
     )
     this.event.emit('deactivate', plugin)
-    trackMatomoEvent(this, { category: 'pluginManager', action: 'deactivate', name: plugin.name, isClick: true })
-
     // Forward to lifecycle state machine
     try {
       const lifecycle = Registry.getInstance().get('lifecycle')
@@ -378,57 +284,22 @@ export class RemixAppManager extends BaseRemixAppManager {
 
   isRequired(name: string): boolean {
     // excluding internal use plugins
-    return requiredModules.includes(name) || isInjectedProvider(name) || isVM(name) || isScriptRunner(name)
+    return requiredModules.includes(name) || isVM(name)
   }
 
-  async registeredPlugins(): Promise<IframePlugin[]> {
-    let plugins
-    try {
-      const res = await fetch(this.pluginsDirectory)
-      plugins = await res.json()
-      plugins = plugins.filter((plugin) => {
-        if (plugin.name === 'dgit' || plugin.name === 'walletconnect') return false
-        if (plugin.targets && Array.isArray(plugin.targets) && plugin.targets.length > 0) {
-          return plugin.targets.includes('remix')
-        }
-        return true
-      })
-      localStorage.setItem('plugins-directory', JSON.stringify(plugins))
-    } catch (e) {
-      logRemixAppManager('getting plugins list from localstorage...')
-      const savedPlugins = localStorage.getItem('plugins-directory')
-      if (savedPlugins) {
-        try {
-          plugins = JSON.parse(savedPlugins)
-        } catch (e) {
-          errorRemixAppManager(e)
-        }
-      }
-    }
-    const testPluginName = localStorage.getItem('test-plugin-name')
-    const testPluginUrl = localStorage.getItem('test-plugin-url')
-
-    for (const plugin of loadLocalPlugins) {
-      // fetch the profile from the local plugin
+  async bundledIframePlugins(): Promise<IframePlugin[]> {
+    const plugins: IframePlugin[] = []
+    for (const plugin of bundledPlugins) {
       try {
-        const profile = await fetch(`plugins/${plugin}/profile.json`)
-        const profileJson = await profile.json()
-        // remove duplicates
-        plugins = plugins.filter((p) => p.name !== profileJson.name && p.displayName !== profileJson.displayName)
-        // change url
-        profileJson.url = `plugins/${plugin}/index.html`
-        // add the local plugin
-        plugins.push(profileJson)
+        const response = await fetch(`plugins/${plugin}/profile.json`)
+        const profile = await response.json()
+        profile.url = `plugins/${plugin}/index.html`
+        plugins.push(new IframePlugin(profile))
       } catch (e) {
-        logRemixAppManager(e)
+        errorRemixAppManager(`bundled plugin ${plugin} is missing`, e)
       }
     }
-
-    return plugins.map(plugin => {
-      if (plugin.name === 'dgit' && Registry.getInstance().get('platform').api.isDesktop()) { plugin.url = 'https://dgit4-76cc9.web.app/' }
-      if (plugin.name === testPluginName) plugin.url = testPluginUrl
-      return new IframePlugin(plugin)
-    })
+    return plugins
   }
 
   async registerContextMenuItems() {
@@ -442,28 +313,6 @@ export class RemixAppManager extends BaseRemixAppManager {
       pattern: [],
       sticky: true,
       group: 5,
-    })
-    await this.call('filePanel', 'registerContextMenuItem', {
-      id: 'preDeployChecks',
-      name: 'openFromContextMenu',
-      label: 'Open in Pre-deploy Checks',
-      type: [],
-      extension: ['.sol'],
-      path: [],
-      pattern: [],
-      sticky: true,
-      group: 5,
-    })
-    await this.call('filePanel', 'registerContextMenuItem', {
-      id: 'nahmii-compiler',
-      name: 'compileCustomAction',
-      label: 'Compile for Nahmii',
-      type: [],
-      extension: ['.sol'],
-      path: [],
-      pattern: [],
-      sticky: true,
-      group: 6,
     })
     await this.call('filePanel', 'registerContextMenuItem', {
       id: 'solidityumlgen',
@@ -486,50 +335,6 @@ export class RemixAppManager extends BaseRemixAppManager {
       pattern: [],
       sticky: true,
       group: 7,
-    })
-    await this.call('filePanel', 'registerContextMenuItem', {
-      id: 'vyper',
-      name: 'vyperCompileCustomAction',
-      label: 'Compile for Vyper',
-      type: [],
-      extension: ['.vy'],
-      path: [],
-      pattern: [],
-      sticky: true,
-      group: 7,
-    })
-    this.call('filePanel', 'registerContextMenuItem', {
-      id: 'thegraph',
-      name: 'runSubgraphFile',
-      label: 'Run Subgraph Query',
-      type: [],
-      extension: ['.subgraph'],
-      path: [],
-      pattern: [],
-      group: 2,
-      multiselect: false
-    })
-    this.call('filePanel', 'registerContextMenuItem', {
-      id: 'thegraph',
-      name: 'createDappFromSubgraphFile',
-      label: 'Create DApp from Subgraph Query',
-      type: [],
-      extension: ['.subgraph'],
-      path: [],
-      pattern: [],
-      group: 2,
-      multiselect: false
-    })
-    this.call('filePanel', 'registerContextMenuItem', {
-      id: 'arkivNetwork',
-      name: 'shareFile',
-      label: 'Save file to Arkiv',
-      type: ['file'],
-      extension: [],
-      path: [],
-      pattern: [],
-      group: 2,
-      multiselect: false
     })
     if (Registry.getInstance().get('platform').api.isDesktop()) {
       await this.call('filePanel', 'registerContextMenuItem', {
@@ -576,17 +381,9 @@ class PluginLoader {
     this.donotAutoReload = [
       'remixd',
       'environmentExplorer',
-      'templateSelection',
       'compilationDetails',
-      'vyperCompilationDetails',
-      'domainMigration',
-      'walletconnect',
-      'dapp-draft',
       'solidityumlgen',
-      'remixGuide',
       'doc-viewer',
-      'UIScriptRunner',
-      'quick-dapp-v2'
     ]
     this.loaders = {}
     this.loaders.localStorage = {

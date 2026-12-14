@@ -4,7 +4,6 @@ import { Xterm } from './xterm-wrap'
 import { FitAddon } from './xterm-fit-addOn'
 
 const config = {
-  fontSize: 12,
   fontFamily:
     'Menlo, "DejaVu Sans Mono", Consolas, "Lucida Console", monospace',
   fontWeight: 'normal',
@@ -21,6 +20,7 @@ export interface RemixUiXtermProps {
   send: (data: string, pid: number) => void
   resize: (event: { cols: number; rows: number }, pid: number) => void
   timeStamp: number
+  fontSize: number
   setTerminalRef: (pid: number, ref: any) => void
   theme: {
     backgroundColor: string
@@ -30,7 +30,7 @@ export interface RemixUiXtermProps {
 }
 
 const RemixUiXterm = (props: RemixUiXtermProps) => {
-  const { plugin, pid, send, timeStamp, theme, resize } = props
+  const { plugin, pid, send, timeStamp, theme, fontSize, resize } = props
   const xtermRef = React.useRef(null)
 
   useEffect(() => {
@@ -47,8 +47,9 @@ const RemixUiXterm = (props: RemixUiXtermProps) => {
   },[theme])
 
   useEffect(() => {
+    xtermRef.current.terminal.options.fontSize = fontSize
     fitAddon.fit()
-  },[timeStamp])
+  },[timeStamp, fontSize])
 
   const onResize = (event: { cols: number; rows: number }) => {
     resize(event, pid)
@@ -61,7 +62,7 @@ const RemixUiXterm = (props: RemixUiXtermProps) => {
       onRender={() => fitAddon.fit()}
       options={{
         fontFamily: config.fontFamily,
-        fontSize: config.fontSize,
+        fontSize,
         letterSpacing: config.letterSpacing,
         lineHeight: config.lineHeight,
       }}

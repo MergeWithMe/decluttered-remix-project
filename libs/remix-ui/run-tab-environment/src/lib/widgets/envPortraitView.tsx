@@ -1,30 +1,22 @@
 import React, { useMemo, useState, useRef } from 'react'
-import { isMonadSpec } from '@remix-project/remix-monad'
-import { AddressToggle, CustomMenu, CustomTooltip, Select, shortenAddress, SmartAccountPromptTitle } from "@remix-ui/helper"
+import { AddressToggle, CustomMenu, Select, shortenAddress } from "@remix-ui/helper"
 import { Dropdown } from "react-bootstrap"
 import { useIntl } from 'react-intl'
 import { EnvAppContext } from '../contexts'
 import { useContext } from "react"
-import { TrackingContext } from '@remix-ide/tracking'
-import { MatomoEvent, UdappEvent } from '@remix-api'
-import { createNewAccount, createSmartAccount, setExecutionContext, authorizeDelegation, signMessageWithAddress, deleteAccountAction, updateAccountAlias } from '../actions'
+import { createNewAccount, selectProvider, authorizeDelegation, signMessageWithAddress, deleteAccountAction, updateAccountAlias } from '../actions'
 import { EnvCategoryUI } from '../components/envCategoryUI'
-import { Provider, Account, SmartAccount } from '../types'
+import { Provider, Account } from '../types'
 import { ForkUI } from '../components/forkUI'
 import { ResetUI } from '../components/resetUI'
 import { AccountKebabMenu } from '../components/accountKebabMenu'
 import '../css/index.css'
-import { SmartAccountPrompt } from '../components/smartAccountPrompt'
 import { DelegationAuthorizationPrompt } from '../components/delegationAuthorizationPrompt'
 import { SignMessagePrompt, SignedMessagePrompt } from '../components/signMessagePrompt'
 import { CopyToClipboard } from '@remix-ui/clipboard'
 
 function EnvironmentPortraitView() {
   const { plugin, widgetState, dispatch, themeQuality } = useContext(EnvAppContext)
-  const { trackMatomoEvent: baseTrackEvent } = useContext(TrackingContext)
-  const trackMatomoEvent = <T extends MatomoEvent = UdappEvent>(event: T) => {
-    baseTrackEvent?.<T>(event)
-  }
   const intl = useIntl()
   const [isAccountDropdownOpen, setIsAccountDropdownOpen] = useState(false)
   const [openKebabMenuId, setOpenKebabMenuId] = useState<string | null>(null)
@@ -34,52 +26,41 @@ function EnvironmentPortraitView() {
   const delegationAuthorizationAddressRef = useRef<string>('')
   const messageRef = useRef<string>('')
   const editingInputRef = useRef<HTMLInputElement>(null)
-  const aaSupportedChainIds = ["11155111", "100"] // AA01: Add chain id here to show 'Create Smart Account' button in Udapp
 
   const handleResetClick = () => {
-    trackMatomoEvent({ category: 'udapp', action: 'deleteState', name: 'deleteState clicked', isClick: true })
     dispatch({ type: 'SHOW_RESET_UI', payload: undefined })
   }
 
   const handleForkClick = () => {
-    trackMatomoEvent({ category: 'udapp', action: 'forkState', name: 'forkState clicked', isClick: true })
     dispatch({ type: 'SHOW_FORK_UI', payload: undefined })
   }
 
   const handleProviderSelection = (provider: Provider) => {
-    trackMatomoEvent({ category: 'udapp', action: 'environmentSelected', name: provider.category || provider.displayName, isClick: true })
     if (provider.category && selectedProvider?.category === provider.category) return
-    if (provider.category === 'Dev' || provider.category === 'Browser Extension') {
+    if (provider.category === 'Dev') {
       // select category to show sub-categories
       dispatch({ type: 'SET_CURRENT_PROVIDER', payload: provider.name })
     } else {
-      setExecutionContext(provider, plugin, dispatch)
+      selectProvider(provider, plugin, dispatch)
     }
   }
 
   const handleAccountSelection = (account: Account) => {
-    trackMatomoEvent({ category: 'udapp', action: 'accountSelected', name: shortenAddress(account.account), isClick: true })
     dispatch({ type: 'SET_SELECTED_ACCOUNT', payload: account.account })
   }
 
   const handleKebabClick = (e: React.MouseEvent, accountId: string) => {
     e.preventDefault()
     e.stopPropagation()
-    const willOpen = openKebabMenuId !== accountId
-    if (willOpen) {
-      trackMatomoEvent({ category: 'udapp', action: 'kebabMenuOpen', name: accountId, isClick: true })
-    }
     setOpenKebabMenuId(prev => prev === accountId ? null : accountId)
   }
 
   const handleNewAccount = () => {
-    trackMatomoEvent({ category: 'udapp', action: 'newAccount', name: 'clicked', isClick: true })
     createNewAccount(plugin, dispatch)
     setOpenKebabMenuId(null)
   }
 
   const handleGeneratePrivateKey = async () => {
-    trackMatomoEvent({ category: 'udapp', action: 'newAccount', name: 'generatePrivateKey', isClick: true })
     try {
       const result = await plugin.call('blockchain', 'generatePrivateKey')
 
@@ -96,24 +77,7 @@ function EnvironmentPortraitView() {
     setOpenKebabMenuId(null)
   }
 
-  const handleCreateSmartAccount = (_account: Account) => {
-    trackMatomoEvent({ category: 'udapp', action: 'createSmartAccount', name: shortenAddress(_account.account), isClick: true })
-    plugin.call('notification', 'modal', {
-      id: 'createSmartAccount',
-      title: <SmartAccountPromptTitle title={intl.formatMessage({ id: 'udapp.createSmartAccount' })} />,
-      message: <SmartAccountPrompt plugin={plugin} />,
-      okLabel: intl.formatMessage({ id: 'udapp.continue' }),
-      cancelLabel: intl.formatMessage({ id: 'udapp.cancel' }),
-      okFn: function () {
-        trackMatomoEvent({ category: 'udapp', action: 'safeSmartAccount', name: 'createClicked', isClick: true })
-        createSmartAccount(plugin, widgetState, dispatch)
-      }
-    })
-    setOpenKebabMenuId(null)
-  }
-
   const handleAuthorizeDelegation = (_account: Account) => {
-    trackMatomoEvent({ category: 'udapp', action: 'authorizeDelegation', name: shortenAddress(_account.account), isClick: true })
     plugin.call('notification', 'modal', {
       id: 'createDelegationAuthorization',
       title: intl.formatMessage({ id: 'udapp.createDelegationTitle' }),
@@ -135,7 +99,6 @@ function EnvironmentPortraitView() {
             widgetState.accounts.defaultAccounts,
             dispatch
           )
-          trackMatomoEvent({ category: 'udapp', action: 'contractDelegation', name: 'create', isClick: false })
         } catch (e) {
           plugin.call('terminal', 'log', { type: 'error', value: e.message })
         }
@@ -145,8 +108,6 @@ function EnvironmentPortraitView() {
   }
 
   const handleSignUsingAccount = (account: Account) => {
-    trackMatomoEvent({ category: 'udapp', action: 'signUsingAccount', name: `selectExEnv: ${widgetState.providers.selectedProvider}`, isClick: false })
-
     if (!widgetState.accounts.defaultAccounts || widgetState.accounts.defaultAccounts.length === 0) {
       plugin.call('notification', 'toast', intl.formatMessage({ id: 'udapp.tooltipText1' }))
       setOpenKebabMenuId(null)
@@ -213,7 +174,6 @@ function EnvironmentPortraitView() {
   }
 
   const handleRenameAccount = (account: Account) => {
-    trackMatomoEvent({ category: 'udapp', action: 'renameAccount', name: shortenAddress(account.account), isClick: true })
     setOpenKebabMenuId(null)
     const accountId = account.account === selectedAccount?.account ? 'selected' : `account-${widgetState.accounts.defaultAccounts.findIndex(a => a.account === account.account)}`
     setEditingAccountId(accountId)
@@ -226,7 +186,6 @@ function EnvironmentPortraitView() {
   }
 
   const handleDeleteAccount = (account: Account) => {
-    trackMatomoEvent({ category: 'udapp', action: 'deleteAccount', name: shortenAddress(account.account), isClick: true })
     plugin.call('notification', 'modal', {
       id: 'deleteAccount',
       title: 'Delete Account',
@@ -242,7 +201,6 @@ function EnvironmentPortraitView() {
 
   const handleStartEditAlias = (accountId: string, currentAlias: string, e: React.MouseEvent) => {
     e.stopPropagation()
-    trackMatomoEvent({ category: 'udapp', action: 'accountAliasEditStart', name: accountId, isClick: true })
     setIsAccountDropdownOpen(false)
     setEditingAccountId(accountId)
     setEditingAlias(currentAlias)
@@ -256,7 +214,6 @@ function EnvironmentPortraitView() {
 
   const handleSaveAlias = async (accountAddress: string) => {
     if (editingAlias.trim()) {
-      trackMatomoEvent({ category: 'udapp', action: 'accountAliasSaved', name: editingAlias.trim() })
       await updateAccountAlias(accountAddress, editingAlias.trim(), plugin, dispatch)
     }
     setEditingAccountId(null)
@@ -268,7 +225,6 @@ function EnvironmentPortraitView() {
       e.preventDefault()
       handleSaveAlias(accountAddress)
     } else if (e.key === 'Escape') {
-      trackMatomoEvent({ category: 'udapp', action: 'accountAliasCancelled', name: shortenAddress(accountAddress) })
       setEditingAccountId(null)
       setEditingAlias('')
     }
@@ -301,93 +257,22 @@ function EnvironmentPortraitView() {
   }, [widgetState.providers.selectedProvider])
 
   const selectedAccount = useMemo(() => {
-    // First check in smart accounts (to get correct alias from localStorage)
-    const smartAccount = widgetState.accounts.smartAccounts.find(
-      account => account.account === widgetState.accounts.selectedAccount
-    )
-    if (smartAccount) {
-      return smartAccount as Account
-    }
-
-    // If not found in smart accounts, check in default accounts
     const defaultAccount = widgetState.accounts.defaultAccounts.find(
       account => account.account === widgetState.accounts.selectedAccount
     )
 
     return defaultAccount || widgetState.accounts.defaultAccounts[0]
-  }, [widgetState.accounts.selectedAccount, widgetState.accounts.defaultAccounts, widgetState.accounts.smartAccounts])
-
-  const selectedAccountIsSmartAccount = useMemo(() => {
-    return widgetState.accounts.smartAccounts.some(smartAccount => smartAccount.account === selectedAccount?.account)
-  }, [widgetState.accounts.smartAccounts, selectedAccount])
-
-  const selectedSmartAccountOwner = useMemo(() => {
-    if (!selectedAccountIsSmartAccount) return null
-    const smartAccount = widgetState.accounts.smartAccounts.find(
-      sa => sa.account === selectedAccount?.account
-    )
-    return smartAccount?.ownerEOA || null
-  }, [selectedAccountIsSmartAccount, widgetState.accounts.smartAccounts, selectedAccount])
-
-  const isSmartAccountSupported = useMemo(() => {
-    return aaSupportedChainIds.includes(widgetState.network.chainId)
-  }, [widgetState.network.chainId])
+  }, [widgetState.accounts.selectedAccount, widgetState.accounts.defaultAccounts])
 
   const enableDelegationAuthorization = useMemo(() => {
-    const monad = selectedProvider?.config?.isVM && isMonadSpec(selectedProvider.config.fork)
-    return monad || widgetState.providers.selectedProvider === 'vm-prague' || widgetState.providers.selectedProvider === 'vm-osaka'
-  }, [widgetState.providers.selectedProvider, selectedProvider])
+    return widgetState.providers.selectedProvider === 'vm-prague' || widgetState.providers.selectedProvider === 'vm-osaka'
+  }, [widgetState.providers.selectedProvider])
 
   const delegationAddress = useMemo(() => {
     return widgetState.accounts.delegations?.[selectedAccount?.account]
   }, [widgetState.accounts.delegations, selectedAccount])
 
-  // Build hierarchical account structure: regular accounts with their smart accounts
-  const hierarchicalAccounts = useMemo(() => {
-    // Create a set of smart account addresses for quick lookup
-    const smartAccountAddresses = new Set(
-      widgetState.accounts.smartAccounts.map(sa => sa.account.toLowerCase())
-    )
-
-    // Group smart accounts by their owner
-    const ownerToSmartAccountsMap = new Map<string, SmartAccount[]>()
-
-    widgetState.accounts.smartAccounts.forEach((smartAccount) => {
-      const owner = smartAccount.ownerEOA?.toLowerCase()
-      if (owner) {
-        if (!ownerToSmartAccountsMap.has(owner)) {
-          ownerToSmartAccountsMap.set(owner, [])
-        }
-        ownerToSmartAccountsMap.get(owner).push(smartAccount)
-      }
-    })
-
-    // Build display list with regular accounts followed by their smart accounts
-    const displayList: Array<{ account: Account | SmartAccount; isSmartAccount: boolean; level: number }> = []
-
-    widgetState.accounts.defaultAccounts.forEach((account) => {
-      // Skip if this account is a smart account (it will be shown under its owner)
-      if (smartAccountAddresses.has(account.account.toLowerCase())) {
-        return
-      }
-
-      // Add regular account at level 0
-      displayList.push({ account, isSmartAccount: false, level: 0 })
-
-      // Add smart accounts owned by this account at level 1
-      const ownedSmartAccounts = ownerToSmartAccountsMap.get(account.account.toLowerCase())
-      if (ownedSmartAccounts) {
-        ownedSmartAccounts.forEach((smartAccount) => {
-          displayList.push({ account: smartAccount, isSmartAccount: true, level: 1 })
-        })
-      }
-    })
-
-    return displayList
-  }, [widgetState.accounts.defaultAccounts, widgetState.accounts.smartAccounts])
-
   const handleDeleteDelegation = async () => {
-    trackMatomoEvent({ category: 'udapp', action: 'deleteDelegation', name: shortenAddress(selectedAccount?.account), isClick: true })
     plugin.call('notification', 'modal', {
       id: 'deleteDelegation',
       title: 'Remove Delegation',
@@ -416,7 +301,7 @@ function EnvironmentPortraitView() {
       <div className='card env-card gap-2 border-0' style={{ '--theme-text-color': themeQuality === 'dark' ? 'white' : 'black' } as React.CSSProperties}>
         <div className="d-flex align-items-center justify-content-between py-1">
           <div className="d-flex align-items-center">
-            <h6 className="my-auto env-card-heading" style={{ margin: '0px', fontSize: '14px', fontWeight: '700', color: 'var(--bs-emphasis-color)' }}>{intl.formatMessage({ id: 'udapp.environment' })}</h6>
+            <h6 className="my-auto env-card-heading" style={{ margin: '0px', fontSize: '0.875rem', fontWeight: '700', color: 'var(--bs-emphasis-color)' }}>{intl.formatMessage({ id: 'udapp.environment' })}</h6>
           </div>
           <div className="toggle-container">
             {widgetState.providers?.selectedProvider?.startsWith('vm') && !widgetState.fork.isVisible.forkUI && !widgetState.fork.isVisible.resetUI && (
@@ -442,11 +327,6 @@ function EnvironmentPortraitView() {
               options={uniqueDropdownItems.map((provider) => ({ value: providerItemKey(provider), label: provider.category ? provider.category : provider.displayName }))}
               itemDataId={(o) => `dropdown-item-${o.value}`}
               renderValue={() => <span data-id={`selected-provider-${widgetState.providers.selectedProvider}`}>{selectedProvider?.category || selectedProvider?.displayName || 'Remix VM'}</span>}
-              onToggle={(isOpen) => {
-                if (isOpen) {
-                  trackMatomoEvent({ category: 'udapp', action: 'environmentDropdownOpen', name: selectedProvider?.category || selectedProvider?.displayName || 'Remix VM' })
-                }
-              }}
               onChange={(key) => handleProviderSelection(uniqueDropdownItems.find((provider) => providerItemKey(provider) === key))}
             />
             <div className="env-subcategory-wrapper">
@@ -455,16 +335,13 @@ function EnvironmentPortraitView() {
           </div>)}
         {!widgetState.fork.isVisible.resetUI && (
           <div className="d-flex">
-            { hierarchicalAccounts.length > 0 &&
+            { widgetState.accounts.defaultAccounts.length > 0 &&
             <Dropdown className="w-100" show={!widgetState.accounts.isRequesting && isAccountDropdownOpen} onToggle={(isOpen) => {
               if (!widgetState.accounts.isRequesting) {
-                if (isOpen) {
-                  trackMatomoEvent({ category: 'udapp', action: 'accountDropdownOpen', name: shortenAddress(selectedAccount?.account) })
-                }
                 setIsAccountDropdownOpen(isOpen)
               }
             }}>
-              <Dropdown.Toggle as={AddressToggle} data-id="runTabSelectAccount" className={`w-100 d-inline-block border form-control ${!selectedAccountIsSmartAccount ? 'selected-account-hover' : ''} account-toggle ${isAccountDropdownOpen ? 'dropdown-open' : ''} ${widgetState.accounts.isRequesting ? 'disabled' : ''}`} style={{ backgroundColor: 'var(--custom-onsurface-layer-2)', cursor: widgetState.accounts.isRequesting ? 'not-allowed' : 'pointer', opacity: widgetState.accounts.isRequesting ? 0.6 : 1 }}>
+              <Dropdown.Toggle as={AddressToggle} data-id="runTabSelectAccount" className={`w-100 d-inline-block border form-control selected-account-hover account-toggle ${isAccountDropdownOpen ? 'dropdown-open' : ''} ${widgetState.accounts.isRequesting ? 'disabled' : ''}`} style={{ backgroundColor: 'var(--custom-onsurface-layer-2)', cursor: widgetState.accounts.isRequesting ? 'not-allowed' : 'pointer', opacity: widgetState.accounts.isRequesting ? 0.6 : 1 }}>
                 {widgetState.accounts.isRequesting ? (
                   <div className="d-flex align-items-center justify-content-center w-100">
                     <i className="fas fa-spinner fa-spin"></i>
@@ -474,16 +351,6 @@ function EnvironmentPortraitView() {
                     <div className="d-flex me-auto text-nowrap text-truncate overflow-hidden font-sm w-100">
                       <div className="d-flex align-items-center justify-content-between w-100">
                         <div className='d-flex align-items-start account-info-container'>
-                          {selectedAccountIsSmartAccount && (
-                            <CustomTooltip
-                              placement="top"
-                              tooltipClasses="text-nowrap"
-                              tooltipId="selected-smart-account-badge-tooltip"
-                              tooltipText="Smart Account"
-                            >
-                              <span className="smart-account-badge smart-account-badge-selected">S</span>
-                            </CustomTooltip>
-                          )}
                           <div className='d-flex flex-column align-items-start ms-1'>
                             <div className="text-truncate d-flex align-items-center" style={{ color: 'var(--bs-heading-color)' }}>
                               {editingAccountId === 'selected' ? (
@@ -510,7 +377,7 @@ function EnvironmentPortraitView() {
                             </div>
                             <div className="account-address-label">
                               <span className="small">{shortenAddress(selectedAccount?.account)}</span>
-                              <CopyToClipboard tip="Copy address" icon="fa-copy" direction="top" getContent={() => selectedAccount?.account} callback={() => trackMatomoEvent({ category: 'udapp', action: 'copyAccountAddress', name: shortenAddress(selectedAccount?.account), isClick: true })}>
+                              <CopyToClipboard tip="Copy address" icon="fa-copy" direction="top" getContent={() => selectedAccount?.account} callback={() => {}}>
                                 <i className="fa-solid fa-copy small ms-1 copy-icon"></i>
                               </CopyToClipboard>
                             </div>
@@ -545,7 +412,6 @@ function EnvironmentPortraitView() {
                 onRenameAccount={handleRenameAccount}
                 onNewAccount={handleNewAccount}
                 onGeneratePrivateKey={handleGeneratePrivateKey}
-                onCreateSmartAccount={isSmartAccountSupported ? handleCreateSmartAccount : undefined}
                 onAuthorizeDelegation={enableDelegationAuthorization && !delegationAddress ? handleAuthorizeDelegation : undefined}
                 onSignUsingAccount={handleSignUsingAccount}
                 onDeleteAccount={handleDeleteAccount}
@@ -553,36 +419,17 @@ function EnvironmentPortraitView() {
 
               <Dropdown.Menu as={CustomMenu} className="w-100 custom-dropdown-items overflow-hidden dropdown-menu-env p-1">
                 {
-                  hierarchicalAccounts.map((item, index) => {
-                    const { account, isSmartAccount, level } = item
-                    const accountId = isSmartAccount ? `smart-account-${index}` : `account-${index}`
-                    const accountData = account as Account
-                    const isIndented = isSmartAccount && level > 0
+                  widgetState.accounts.defaultAccounts.map((accountData, index) => {
+                    const accountId = `account-${index}`
 
                     return (
-                      <div key={index} className={isSmartAccount ? 'smart-account-item' : ''}>
+                      <div key={index}>
                         <Dropdown.Item
                           data-id={accountData.account}
-                          className={`d-flex align-items-center justify-content-between py-1 account-item-hover cursor-pointer ${isIndented ? 'indented-account indented-dropdown-item' : 'normal-dropdown-item'}`}
+                          className="d-flex align-items-center justify-content-between py-1 account-item-hover cursor-pointer normal-dropdown-item"
                           onClick={() => handleAccountSelection(accountData)}
                         >
-                          <div className='d-flex align-items-start indented-account-wrapper'>
-                            {isIndented && (
-                              <>
-                                <div className="tree-connector-vertical"></div>
-                                <div className="tree-connector-horizontal"></div>
-                              </>
-                            )}
-                            {isSmartAccount && (
-                              <CustomTooltip
-                                placement="top"
-                                tooltipClasses="text-nowrap"
-                                tooltipId={`smart-account-badge-tooltip-${index}`}
-                                tooltipText="Smart Account"
-                              >
-                                <span className="smart-account-badge smart-account-badge-dropdown">S</span>
-                              </CustomTooltip>
-                            )}
+                          <div className='d-flex align-items-start'>
                             <div className='d-flex flex-column align-items-start'>
                               <div className="text-truncate d-flex align-items-center" style={{ color: 'var(--bs-heading-color)' }}>
                                 {editingAccountId === accountId ? (
@@ -602,7 +449,7 @@ function EnvironmentPortraitView() {
                               </div>
                               <div className="account-address-label">
                                 <span className="small">{shortenAddress(accountData?.account)}</span>
-                                <CopyToClipboard tip="Copy address" icon="fa-copy" direction="top" getContent={() => accountData?.account} callback={() => trackMatomoEvent({ category: 'udapp', action: 'copyAccountAddress', name: shortenAddress(accountData?.account), isClick: true })}>
+                                <CopyToClipboard tip="Copy address" icon="fa-copy" direction="top" getContent={() => accountData?.account} callback={() => {}}>
                                   <i className="fa-solid fa-copy small ms-1 copy-icon"></i>
                                 </CopyToClipboard>
                               </div>
@@ -626,7 +473,7 @@ function EnvironmentPortraitView() {
                           account={accountData}
                           menuIndex={index}
                           onRenameAccount={handleRenameAccount}
-                          onDeleteAccount={isSmartAccount ? undefined : handleDeleteAccount}
+                          onDeleteAccount={handleDeleteAccount}
                         />
                       </div>
                     )
@@ -636,25 +483,13 @@ function EnvironmentPortraitView() {
             </Dropdown>
             }
           </div>)}
-        {!widgetState.fork.isVisible.resetUI && selectedSmartAccountOwner && (
-          <div className="px-3">
-            <div className="d-flex align-items-center mt-2">
-              <span className="owner-label-badge d-flex align-items-center">
-                Owner: {shortenAddress(selectedSmartAccountOwner)}
-                <CopyToClipboard tip="Copy owner address" icon="fa-copy" direction="top" getContent={() => selectedSmartAccountOwner} callback={() => trackMatomoEvent({ category: 'udapp', action: 'copyAccountAddress', name: shortenAddress(selectedSmartAccountOwner), isClick: true })}>
-                  <i className="fa-solid fa-copy ms-2 copy-icon"></i>
-                </CopyToClipboard>
-              </span>
-            </div>
-          </div>
-        )}
         {enableDelegationAuthorization && delegationAddress && (
           <div className="px-3">
             <div className="alert alert-info d-flex align-items-center justify-content-between p-2 mt-2 mb-0 rounded delegation-alert">
               <div className="d-flex align-items-center small">
                 <span className="me-2">Delegation:</span>
                 <span className="text-truncate delegation-address">{shortenAddress(delegationAddress)}</span>
-                <CopyToClipboard tip="Copy address" icon="fa-copy" direction="top" getContent={() => delegationAddress} callback={() => trackMatomoEvent({ category: 'udapp', action: 'copyDelegationAddress', name: shortenAddress(delegationAddress), isClick: true })}>
+                <CopyToClipboard tip="Copy address" icon="fa-copy" direction="top" getContent={() => delegationAddress} callback={() => {}}>
                   <i className="fa-solid fa-copy small ms-1 copy-icon"></i>
                 </CopyToClipboard>
               </div>

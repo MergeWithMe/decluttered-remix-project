@@ -8,8 +8,6 @@
   "solidityUnitTesting.create": "创建",
   "solidityUnitTesting.generateTestsButtonTooltip": "生成示例测试文件",
   "solidityUnitTesting.generate": "生成",
-  "solidityUnitTesting.generateTestsLinkTooltip": "查看文档。",
-  "solidityUnitTesting.howToUse": "如何使用...",
   "solidityUnitTesting.runButtonTitle1": "运行测试",
   "solidityUnitTesting.runButtonTitle2": "请选择大于 0.4.12 的 Solidity 编译器版本。",
   "solidityUnitTesting.runButtonTitle3": "未选择 solidity 文件",

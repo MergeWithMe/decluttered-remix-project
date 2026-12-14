@@ -16,7 +16,6 @@
   "terminal.welcomeText10": "输入库名查看可用的指令",
   "terminal.text1": "这类命令已被弃用，不再起作用。请运行 remix.help() 列出可用命令。",
   "terminal.hideTerminal": "隐藏终端",
-  "terminal.showTerminal": "展示终端",
   "terminal.clearConsole": "清空控制台",
   "terminal.pendingTransactions": "待处理交易",
   "terminal.toasterMsg1": "没有要执行的内容",

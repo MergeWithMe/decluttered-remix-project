@@ -36,7 +36,6 @@ export const compilation = (analysisModule: AnalysisTab,
  * @param categoryIndex {number[]}
  * @param groupedModules {any}
  * @param runner {any}
- * @param track {function} tracking function from AppContext
  * @param message {any}
  * @param showWarnings {boolean}
  * @param allWarnings {React.RefObject<object>}
@@ -44,7 +43,7 @@ export const compilation = (analysisModule: AnalysisTab,
  * @returns {Promise<void>}
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-export async function run (lastCompilationResult, lastCompilationSource, currentFile: string, state: RemixUiStaticAnalyserState, props: RemixUiStaticAnalyserProps, isSupportedVersion, showSlither, categoryIndex: number[], groupedModules, runner, trackMatomoEvent, message, showWarnings, allWarnings: React.RefObject<any>, warningContainer: React.RefObject<any>, calculateWarningStateEntries: (e:[string, any][]) => {length: number, errors: any[] }, warningState, setHints: React.Dispatch<React.SetStateAction<SolHintReport[]>>, hints: SolHintReport[], setSlitherWarnings: React.Dispatch<React.SetStateAction<any[]>>, setSsaWarnings: React.Dispatch<React.SetStateAction<any[]>>,
+export async function run (lastCompilationResult, lastCompilationSource, currentFile: string, state: RemixUiStaticAnalyserState, props: RemixUiStaticAnalyserProps, isSupportedVersion, showSlither, categoryIndex: number[], groupedModules, runner, message, showWarnings, allWarnings: React.RefObject<any>, warningContainer: React.RefObject<any>, calculateWarningStateEntries: (e:[string, any][]) => {length: number, errors: any[] }, warningState, setHints: React.Dispatch<React.SetStateAction<SolHintReport[]>>, hints: SolHintReport[], setSlitherWarnings: React.Dispatch<React.SetStateAction<any[]>>, setSsaWarnings: React.Dispatch<React.SetStateAction<any[]>>,
   slitherEnabled: boolean, setStartAnalysis: React.Dispatch<React.SetStateAction<boolean>>, solhintEnabled: boolean, basicEnabled: boolean) {
   setStartAnalysis(true)
   setHints([])
@@ -56,13 +55,9 @@ export async function run (lastCompilationResult, lastCompilationSource, current
       const warningMessage = []
       const warningErrors = []
       props.analysisModule.hints = []
-      // what ran, announced as analysisFinished for other plugins (Pre-deploy Checks); null when a tool was off
-      let hintsResult = null
-      let results = null
       // Run solhint
       if (solhintEnabled) {
-        trackMatomoEvent?.({ category: 'solidityStaticAnalyzer', action: 'analyze', name: 'solHint', isClick: true })
-        hintsResult = await props.analysisModule.call('solhint', 'lint', state.file)
+        const hintsResult = await props.analysisModule.call('solhint', 'lint', state.file)
         props.analysisModule.hints = hintsResult
         setHints(hintsResult)
       } else {
@@ -71,8 +66,7 @@ export async function run (lastCompilationResult, lastCompilationSource, current
       }
       // Remix Analysis
       if (basicEnabled) {
-        trackMatomoEvent?.({ category: 'solidityStaticAnalyzer', action: 'analyze', name: 'remixAnalyzer', isClick: true })
-        results = runner.run(lastCompilationResult, categoryIndex)
+        const results = runner.run(lastCompilationResult, categoryIndex)
         for (const result of results) {
           let moduleName
           Object.keys(groupedModules).map(key => {
@@ -113,7 +107,7 @@ export async function run (lastCompilationResult, lastCompilationSource, current
               const { file, provider } = await props.analysisModule.call('fileManager', 'getPathFromUrl', fileName)
               if (file.startsWith('.deps') || (provider.type === 'localhost' && file.startsWith('localhost/node_modules'))) isLibrary = true
             }
-            const msg = message(result.name, item.warning, item.more, state.file, locationString)
+            const msg = message(result.name, item.warning, locationString)
             const options = {
               type: 'warning',
               useSpan: true,
@@ -125,7 +119,6 @@ export async function run (lastCompilationResult, lastCompilationSource, current
               item: item,
               name: result.name,
               locationString,
-              more: item.more,
               location: location
             }
             warningErrors.push(options)
@@ -136,7 +129,6 @@ export async function run (lastCompilationResult, lastCompilationSource, current
       } else {
         setSsaWarnings([])
       }
-      props.analysisModule.emit('analysisFinished', { file: state.file, remix: results, solhint: hintsResult })
       // Slither Analysis
       if (showSlither && slitherEnabled) {
         setSlitherWarnings([])
@@ -144,7 +136,6 @@ export async function run (lastCompilationResult, lastCompilationSource, current
           const compilerState = await props.analysisModule.call('solidity', 'getCompilerState')
           const { currentVersion, optimize, evmVersion } = compilerState
           await props.analysisModule.call('terminal', 'log', { type: 'log', value: '[Slither Analysis]: Running...' })
-          trackMatomoEvent?.({ category: 'solidityStaticAnalyzer', action: 'analyze', name: 'slitherAnalyzer', isClick: true })
           const result: SlitherAnalysisResults = await props.analysisModule.call('slither', 'analyse', state.file, { currentVersion, optimize, evmVersion })
           if (result.status) {
             props.analysisModule.call('terminal', 'log', { type: 'log', value: result.count ? `[Slither Analysis]: Analysis Completed!! ${result.count} warnings found.` : '[Slither Analysis]: Analysis Completed. No issues found.' })
@@ -188,7 +179,7 @@ export async function run (lastCompilationResult, lastCompilationSource, current
               }
               // keep Slither's own rating: impact (reported as `severity`) and confidence
               const rating = [item.severity && `${item.severity} impact`, item.confidence && `${item.confidence} confidence`].filter(Boolean).join(' · ')
-              const msg = message(rating ? `${item.title} (${rating})` : item.title, item.description, item.more ?? '', fileName, locationString)
+              const msg = message(rating ? `${item.title} (${rating})` : item.title, item.description, locationString)
               const options = {
                 type: item.severity === 'High' ? 'error' : 'warning',
                 elementType: item.sourceMap && item.sourceMap.length > 0 ? item.sourceMap[0].type : '',
@@ -203,7 +194,6 @@ export async function run (lastCompilationResult, lastCompilationSource, current
                 item: { warning: item.description },
                 name: item.title,
                 locationString,
-                more: item.more ?? '',
                 location: location
               }
 

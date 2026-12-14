@@ -1,0 +1,90 @@
+# Builds the desktop app on every push, tests it and publishes the AppImage as a release.
+# The release number counts up with every push: version 1.4.0 in apps/remixdesktop/package.json becomes 1.4.1, 1.4.2, ...
+name: AppImage
+
+on:
+  push:
+    branches: [local-only]
+  workflow_dispatch:
+
+permissions:
+  contents: write # for the release
+
+# one at a time, of several waiting pushes only the last one is built
+concurrency: appimage
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check the default branch
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::GitHub does not let a workflow create a release for a branch whose workflows differ from the default branch. Make $GITHUB_REF_NAME the default branch (Settings > General > Default branch) and run this again."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # the scripts of the npm packages do not need the token
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+          cache-dependency-path: |
+            yarn.lock
+            apps/remixdesktop/yarn.lock
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            vendor/solc/*.js
+            vendor/contracts/*.tgz
+          key: vendor-${{ hashFiles('vendor/*/manifest.json') }}
+          restore-keys: vendor-
+
+      - name: Install
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends fuse3 xvfb libasound2t64 libgbm1 libgtk-3-0t64 libnss3
+          yarn install --frozen-lockfile
+          yarn --cwd apps/remixdesktop install --frozen-lockfile
+          yarn vendor:fetch
+
+      - name: Check types and run the unit tests
+        run: |
+          yarn typecheck
+          yarn test
+          yarn --cwd apps/remixdesktop typecheck
+          yarn --cwd apps/remixdesktop test
+
+      - name: Build the AppImage
+        run: |
+          cd apps/remixdesktop
+          VERSION=$(node -p "require('./package.json').version.replace(/\d+$/, process.env.GITHUB_RUN_NUMBER)")
+          npm pkg set version="$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cd ../..
+          yarn package:desktop
+
+      - name: Test the AppImage
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1500x900x24" yarn test:e2e desktop --retries=2
+        env:
+          DESKTOP_APP: apps/remixdesktop/release/remix-local-${{ env.VERSION }}-x86_64.AppImage
+
+      - name: Release
+        run: |
+          {
+            echo 'Make the AppImage executable and start it once, it then adds itself to the application menu.'
+            echo
+            jq --raw-output '.commits // [] | .[] | "- " + (.message | split("\n")[0])' "$GITHUB_EVENT_PATH"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" "apps/remixdesktop/release/remix-local-$VERSION-x86_64.AppImage" \
+            --target "$GITHUB_SHA" --title "Remix Local $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

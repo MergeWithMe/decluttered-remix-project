@@ -1,28 +1,17 @@
 import React, {useState, useEffect, useContext} from 'react' // eslint-disable-line
 import { FormattedMessage, useIntl } from 'react-intl'
-import { handleSolidityScan } from '@remix-project/core-plugin'
 import { ContractPropertyName, ContractSelectionProps } from './types'
-import {PublishToStorage} from '@remix-ui/publish-to-storage' // eslint-disable-line
 import {TreeView, TreeViewItem} from '@remix-ui/tree-view' // eslint-disable-line
 import {CopyToClipboard} from '@remix-ui/clipboard' // eslint-disable-line
 import { saveAs } from 'file-saver'
-import { AppModal } from '@remix-ui/app'
-import { TrackingContext } from '@remix-ide/tracking'
-import { CompilerEvent, SolidityCompilerEvent } from '@remix-api'
-
 import './css/style.css'
-import { CustomTooltip, SolScanTable } from '@remix-ui/helper'
-import { MoreMenu } from './components/more-menu'
+import { CustomTooltip } from '@remix-ui/helper'
 import { ContractPicker } from './components/contract-picker'
 import { CopyLink } from './components/copy-link'
 
 export const ContractSelection = (props: ContractSelectionProps) => {
-  const { api, compiledFileName, contractsDetails, contractList, compilerInput, modal } = props
+  const { api, compiledFileName, contractsDetails, contractList, compilerInput } = props
   const [selectedContract, setSelectedContract] = useState('')
-  const [storage, setStorage] = useState(null)
-  const { trackMatomoEvent: baseTrackEvent } = useContext(TrackingContext)
-  const trackMatomoEvent = <T extends CompilerEvent | SolidityCompilerEvent = CompilerEvent | SolidityCompilerEvent>(event: T) => baseTrackEvent?.<T>(event)
-
   const intl = useIntl()
 
   useEffect(() => {
@@ -35,16 +24,8 @@ export const ContractSelection = (props: ContractSelectionProps) => {
     }
   }, [contractList])
 
-  const resetStorage = () => {
-    setStorage('')
-  }
-
   const handleContractChange = (contractName: string) => {
     setSelectedContract(contractName)
-  }
-
-  const handlePublishToStorage = (type) => {
-    setStorage(type)
   }
 
   const copyABI = () => {
@@ -172,7 +153,6 @@ export const ContractSelection = (props: ContractSelectionProps) => {
   }
 
   const details = () => {
-    trackMatomoEvent({ category: 'compiler', action: 'compilerDetails', name: 'display', isClick: false })
     if (!selectedContract) throw new Error('No contract compiled yet')
 
     const help = {
@@ -187,7 +167,6 @@ export const ContractSelection = (props: ContractSelectionProps) => {
       'metadataHash': 'Hash representing all metadata information',
       'abi': 'ABI: describing all the functions (input/output params, scope, ...)',
       'name': 'Name of the compiled contract',
-      'swarmLocation': 'Swarm url where all metadata information can be found (contract needs to be published first)',
       'storageLayout': 'See the Storage Layout documentation.',
       'devdoc': 'Developer documentation (natspec)',
       'userdoc': 'User documentation (natspec)',
@@ -201,69 +180,11 @@ export const ContractSelection = (props: ContractSelectionProps) => {
     payload.selectedContract = selectedContract
     payload.help = help
     payload.insertValue = insertValue
-    const log = (
-      <div className="remixui_detailsJSON">
-        <TreeView>
-          {Object.keys(contractProperties).map((propertyName: ContractPropertyName, index) => {
-            const copyDetails = (
-              <span className="remixui_copyDetails">
-                <CopyToClipboard tip={intl.formatMessage({ id: 'solidity.copy' })} content={contractProperties[propertyName]} direction="top" />
-              </span>
-            )
-            const questionMark = (
-              <span className="remixui_questionMark">
-                <i
-                  title={intl.formatMessage({
-                    id: `solidity.${propertyName}`,
-                    defaultMessage: help[propertyName]
-                  })}
-                  className="fas fa-question-circle"
-                  aria-hidden="true"
-                ></i>
-              </span>
-            )
-
-            return (
-              <div className="remixui_log" key={index}>
-                <TreeViewItem
-                  label={
-                    <div data-id={`remixui_treeviewitem_${propertyName}`} className="remixui_key">
-                      {propertyName} {copyDetails} {questionMark}
-                    </div>
-                  }
-                >
-                  {insertValue(contractProperties, propertyName)}
-                </TreeViewItem>
-              </div>
-            )
-          })}
-        </TreeView>
-      </div>
-    )
-    const downloadFn = () => {
-      trackMatomoEvent({ category: 'compiler', action: 'compilerDetails', name: 'download', isClick: true })
-      saveAs(new Blob([JSON.stringify(contractProperties, null, '\t')]), `${selectedContract}_compData.json`)
-    }
-    // modal(selectedContract, log, intl.formatMessage({id: 'solidity.download'}), downloadFn, true, intl.formatMessage({id: 'solidity.close'}), null)
   }
 
   const copyBytecode = () => {
     const bytecode = copyContractProperty('bytecode')
     return bytecode && JSON.parse(bytecode).object
-  }
-
-  const openPreDeployChecks = () => {
-    trackMatomoEvent({ category: 'solidityCompiler', action: 'openPreDeployChecks', isClick: true })
-    ;(api as any).call('preDeployChecks', 'open', props.compiledFileName, 'compiler')
-  }
-
-  const handleScanContinue = async () => {
-    await handleSolidityScan(
-      api,
-      props.compiledFileName,
-      intl.formatMessage({ id: 'solidity.solScan.errModalTitle' }),
-      (scanReport, fileName) => <SolScanTable scanReport={scanReport} fileName={fileName} />
-    )
   }
 
   return (
@@ -272,21 +193,13 @@ export const ContractSelection = (props: ContractSelectionProps) => {
         <section className="sc-section sc-bordered" data-id="compilerContractSection">
           <div className="sc-label-row">
             <label className="sc-label" htmlFor="compiledContracts"><FormattedMessage id="solidity.contract" /></label>
-            <MoreMenu
-              label={intl.formatMessage({ id: 'solidity.moreContractActions' })}
-              dataId="contractMoreMenu"
-              items={[
-                { icon: 'fas fa-cube', text: <FormattedMessage id="solidity.publishMetadataToIpfs" />, id: 'publishOnIpfs', onClick: () => handlePublishToStorage('ipfs') },
-                { icon: 'fas fa-cubes', text: <FormattedMessage id="solidity.publishMetadataToSwarm" />, id: 'publishOnSwarm', onClick: () => handlePublishToStorage('swarm') }
-              ]}
-            />
           </div>
           <ContractPicker contracts={contractList} value={selectedContract} onChange={handleContractChange} />
           <div className="sc-copy-row" role="group" aria-label={intl.formatMessage({ id: 'solidity.copyToClipboard' })}>
             <CopyLink label="ABI" title={intl.formatMessage({ id: 'solidity.copyABI' })} dataId="compilerCopyABI" getContent={copyABI} />
             <CopyLink label="Bytecode" title={intl.formatMessage({ id: 'solidity.copyBytecode' })} dataId="compilerCopyBytecode" getContent={copyBytecode} />
           </div>
-          <div className="sc-two">
+          <div className="d-grid">
             <CustomTooltip placement="auto" tooltipId="CompilationDetailsTooltip" tooltipText={<FormattedMessage id="solidity.displayContractDetails" />}>
               <button
                 data-id="compilation-details"
@@ -300,12 +213,6 @@ export const ContractSelection = (props: ContractSelectionProps) => {
                 <span className="text-truncate"><FormattedMessage id="solidity.details" /></span>
               </button>
             </CustomTooltip>
-            <CustomTooltip placement="auto" tooltipId="openPreDeployChecksTooltip" tooltipText={intl.formatMessage({ id: 'solidity.openPreDeployChecks.tooltip' })}>
-              <button data-id="compilerOpenPreDeployChecks" className="btn sc-btn-quiet" onClick={openPreDeployChecks}>
-                <i className="fas fa-shield-check" aria-hidden="true"></i>
-                <span className="text-truncate"><FormattedMessage id="solidity.preDeployChecks" /></span>
-              </button>
-            </CustomTooltip>
           </div>
         </section>
       ) : (
@@ -315,7 +222,6 @@ export const ContractSelection = (props: ContractSelectionProps) => {
           </span>
         </section>
       )}
-      <PublishToStorage api={api} storage={storage} contract={contractsDetails[selectedContract]} resetStorage={resetStorage} />
     </>
   )
 }

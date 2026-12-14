@@ -1,11 +1,11 @@
-import React, { useContext, useEffect } from 'react' // eslint-disable-line
+import React, { useContext } from 'react' // eslint-disable-line
 import { appPlatformTypes, platformContext } from '@remix-ui/app'
 import { TerminalContext } from '../context'
 import { RemixUiTerminalProps, SET_OPEN } from '../types/terminalTypes'
 import './remix-ui-terminal-menu-buttons.css'
 
 export const RemixUITerminalMenuButtons = (props: RemixUiTerminalProps) => {
-  const { xtermState, dispatchXterm, terminalState, dispatch } = useContext(TerminalContext)
+  const { xtermState, dispatchXterm, dispatch } = useContext(TerminalContext)
   const platform = useContext(platformContext)
 
   function selectOutput(event: any): void {

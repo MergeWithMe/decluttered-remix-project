@@ -33,7 +33,6 @@ export interface WidgetState {
   accounts: {
     selectedAccount: string,
     defaultAccounts: Account[],
-    smartAccounts: SmartAccount[],
     delegations?: { [address: string]: string },
     isRequesting: boolean,
     isSuccessful: boolean,
@@ -64,7 +63,6 @@ export interface ActionPayloadTypes {
   COMPLETED_LOADING_ALL_ACCOUNTS: undefined,
   CLEAR_ALL_ACCOUNTS: undefined,
   SET_ACCOUNTS: Account[],
-  SET_SMART_ACCOUNTS: SmartAccount[],
   SET_SELECTED_ACCOUNT: string,
   SHOW_FORK_UI: undefined,
   HIDE_FORK_UI: undefined,
@@ -90,7 +88,6 @@ export type Actions = {[A in keyof ActionPayloadTypes]: Action<A>}[keyof ActionP
 
 export type ProviderConfig = {
     isVM: boolean
-    isInjected: boolean
     isRpcForkedState?: boolean
     isVMStateForked?: boolean
     fork: string
@@ -126,21 +123,9 @@ export type ProviderDetails = {
     providerConfig?: ProviderConfig,
     dataId?: string,
     title?: string
-    event?: ProviderDetailsEvent,
-    networkId?: string,
-    urls?: string[],
-    nativeCurrency?: { name: string, symbol: string, decimals: number }
     category?: string
 }
 
-export type ProviderDetailsEvent = {
-  detail: {
-    info: {
-      name: string
-    }
-    provider: Provider
-  }
-}
 export interface ExecutionContext {
   event: any;
   executionContext: any;
@@ -180,15 +165,5 @@ export type Account = {
   alias: string,
   account: string,
   balance: string,
-  symbol?: string
-}
-
-export type SmartAccount = {
-  alias: string,
-  account: string,
-  balance: string,
-  salt: number
-  ownerEOA: string
-  timestamp: number
   symbol?: string
 }

@@ -5,12 +5,10 @@ import { CompileTabLogic } from '@remix-ui/solidity-compiler' // eslint-disable-
 import { CompilerApiMixin } from '@remix-ui/solidity-compiler'
 import { ViewPlugin } from '@remixproject/engine-web'
 import { QueryParams } from '@remix-project/remix-lib'
-// import { ICompilerApi } from '@remix-project/remix-lib'
 import * as packageJson from '../../../../../package.json'
 import { compilerConfigChangedToastMsg, compileToastMsg } from '@remix-ui/helper'
 import { isNative } from '../../remixAppManager'
 import { Registry } from '@remix-project/remix-lib'
-import { DependencyResolvingCompiler } from '../lib/dependency-resolving-compiler'
 
 const remixConfigPath = 'remix.config.json'
 const profile = {
@@ -21,7 +19,6 @@ const profile = {
   kind: 'compiler',
   permission: true,
   location: 'sidePanel',
-  documentation: 'https://remix-ide.readthedocs.io/en/latest/compile.html',
   version: packageJson.version,
   maintainedBy: 'Remix',
   methods: ['getCompilationResult', 'compile', 'compileWithParameters', 'setCompilerConfig', 'compileFile', 'getCompilerState', 'getCompilerQueryParameters', 'getCompiler', 'getCurrentCompilerConfig', 'compile']
@@ -37,14 +34,7 @@ export default class CompileTab extends CompilerApiMixin(ViewPlugin) { // implem
     this.fileManager = fileManager
     this.config = config
     this.queryParams = new QueryParams()
-    // Pass 'this' as the plugin reference so CompileTabLogic can access contentImport via this.call()
-    this.compileTabLogic = new CompileTabLogic(
-      this,
-      undefined,
-      (api, debug) => new DependencyResolvingCompiler(api, (url, cb) => {
-        cb(`${url} not found.`)
-      }, undefined, debug)
-    )
+    this.compileTabLogic = new CompileTabLogic(this)
     this.compiler = this.compileTabLogic.compiler
     this.compileTabLogic.init()
     this.initCompilerApi()

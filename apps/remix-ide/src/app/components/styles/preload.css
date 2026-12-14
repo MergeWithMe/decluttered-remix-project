@@ -7,7 +7,6 @@
   height: 100vh;
 }
 
-/* Center the main content while allowing a footer-like tips area below */
 .preload-main {
     display: flex;
     flex-direction: column;
@@ -60,28 +59,4 @@
     font-size: 13px;
     color: var(--bs-secondary-color, #9aa7bd);
     text-align: center;
-}
-
-/* Keep tips concise and stable in height */
-.remix_tips {
-    max-width: 800px;
-    margin: 0 auto;
-}
-
-.remix_tips span {
-    display: -webkit-box;
-    line-clamp: 2;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-
-.preload-bottom.opt-out {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  text-align: center;
-  transform: translateY(calc(50% + 60px)); /* 50% moves it to center, additional offset moves it below the content */
-  margin-top: 40px;
 }

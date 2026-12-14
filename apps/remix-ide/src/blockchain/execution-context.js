@@ -1,33 +1,10 @@
-/* global ethereum */
 'use strict'
-import { isMonadSpec, MONAD_CURRENCY } from '@remix-project/remix-monad'
 import { ethers, toNumber } from 'ethers'
 import { execution } from '@remix-project/remix-lib'
 import EventManager from '../lib/events'
 import { bytesToHex } from '@ethereumjs/util'
 
-let provider
-
-// Helper function to track events using MatomoManager
-function track(event) {
-  try {
-    const matomoManager = window._matomoManagerInstance
-    if (matomoManager && matomoManager.trackEvent) {
-      matomoManager.trackEvent(event)
-    }
-  } catch (error) {
-    console.debug('Tracking error:', error)
-  }
-}
-/*
-if (typeof window !== 'undefined' && typeof window.ethereum !== 'undefined') {
-  var injectedProvider = window.ethereum
-  provider = new ethers.BrowserProvider(injectedProvider, 'any')
-} else {
-  provider = new ethers.JsonRpcProvider('http://localhost:8545')
-}*/
-
-provider = new ethers.AbstractProvider()
+let provider = new ethers.AbstractProvider()
 
 /*
   trigger contextChanged, web3EndpointChanged
@@ -81,9 +58,6 @@ export class ExecutionContext {
 
   async detectNetwork () {
     if (this.isVM()) {
-      if (isMonadSpec(this.currentFork)) {
-        return { id: '-', name: 'VM', networkNativeCurrency: { ...MONAD_CURRENCY } }
-      }
       return { id: '-', name: 'VM' }
     } else {
       if (!provider) {
@@ -92,45 +66,19 @@ export class ExecutionContext {
       const network = await provider.getNetwork()
       const id = parseInt(network.chainId)
       let name = 'Custom'
-      let networkNativeCurrency = { name: "Ether", symbol: "ETH", decimals: 18 }
-      // https://github.com/ethereum/EIPs/blob/master/EIPS/eip-155.md
       if (id === 1) name = 'Main'
       else if (id === 11155111) name = 'Sepolia'
-      else {
-        let networkDetails = localStorage.getItem('networkDetails')
-        if (!networkDetails) networkDetails = '{}'
-        networkDetails = JSON.parse(networkDetails)
-        if (networkDetails[id]) {
-          name = networkDetails[id].name
-          networkNativeCurrency = networkDetails[id].nativeCurrency
-        } else {
-          const response = await fetch('https://chainid.network/chains.json')
-          if (response.ok) {
-            const networks = await response.json()
-            const connectedNetwork = networks.find((n) => n.chainId === id)
-            if (connectedNetwork) {
-              name = connectedNetwork.name
-              networkNativeCurrency = connectedNetwork.nativeCurrency
-              networkDetails[id] = { name, nativeCurrency:  networkNativeCurrency}
-              localStorage.setItem('networkDetails', JSON.stringify(networkDetails))
-            }
-          }
-        }
-      }
-        
+
       if (id === 1) {
         try {
           const block = await provider.getBlock(0)
 
           if (block && block.hash !== this.mainNetGenesisHash) name = 'Custom'
-          return { id: id.toString(), name, lastBlock: this.lastBlock, currentFork: this.currentFork, networkNativeCurrency }
-        } catch(error) {
-          // Rabby wallet throws an error at this point. We are in that case unable to check the genesis hash.
-          return { id: id.toString(), name, lastBlock: this.lastBlock, currentFork: this.currentFork, networkNativeCurrency }
+        } catch (error) {
+          console.error('unable to read the genesis block', error)
         }
-      } else {
-        return { id: id.toString(), name, lastBlock: this.lastBlock, currentFork: this.currentFork, networkNativeCurrency }
       }
+      return { id: id.toString(), name, lastBlock: this.lastBlock, currentFork: this.currentFork }
     }
   }
 
@@ -157,8 +105,7 @@ export class ExecutionContext {
   }
 
   async setContext (context) {
-    this.executionContext = context
-    await this.executionContextChange(context)
+    await this.executionContextChange({ context })
   }
 
   discardPreviousConnectionAttempt () {
@@ -174,31 +121,18 @@ export class ExecutionContext {
   }
 
   async executionContextChange (value) {
-    // Track provider change event
-    track({
-      category: 'udapp',
-      action: 'providerChanged',
-      name: value.context,
-      isClick: false
-    })
     const context = value.context
     if (this.customNetWorks[context]) {
       this.isConnected = false
       var network = this.customNetWorks[context]
-      try {
-        this.abortController = new AbortController();
-        await this._withAbort(network.init(), this.abortController.signal)
-        this.abortController = null
-        this.currentFork = network.config.fork
-        // injected
-        provider = new ethers.BrowserProvider(network.provider, 'any')
-        this.executionContext = context
-        this.isConnected = await this._updateChainContext()
-        this.event.trigger('contextChanged', [context])
-      } catch (e) {
-        console.error(e)
-        throw e
-      }
+      this.abortController = new AbortController();
+      await this._withAbort(network.init(), this.abortController.signal)
+      this.abortController = null
+      this.currentFork = network.config.fork
+      provider = new ethers.BrowserProvider(network.provider, 'any')
+      this.executionContext = context
+      this.isConnected = await this._updateChainContext()
+      this.event.trigger('contextChanged', [context])
     }
   }
 
@@ -240,22 +174,9 @@ export class ExecutionContext {
     }, 15000)
   }
 
-  txDetailsLink (network, hash) {
-    const transactionDetailsLinks = {
-      Main: 'https://www.etherscan.io/tx/',
-      Sepolia: 'https://sepolia.etherscan.io/tx/'    }
-
-    if (transactionDetailsLinks[network]) {
-      return transactionDetailsLinks[network] + hash
-    }
-  }
-
   async getStateDetails() {
     const stateDb = await this.web3().remix.getStateDb()
     const blocksData = await this.web3().remix.getBlocksData()
-    if (stateDb.backend === 'monad-evm2') {
-      return JSON.stringify({ db: stateDb, blocks: [], latestBlockNumber: '0x' + blocksData.latestBlockNumber.toString(16), baseBlockNumber: '0x0' }, null, 2)
-    }
     const state = {
       db: Object.fromEntries(stateDb.db._database),
       blocks: blocksData.blocks,

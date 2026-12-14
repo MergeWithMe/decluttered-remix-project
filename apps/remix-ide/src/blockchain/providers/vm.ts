@@ -11,12 +11,16 @@ export class VMProvider {
     sendAsync: (query: JSONRPCRequestPayload, callback?: JSONRPCResponseCallback) => void | Promise<any>
     request: (query: JSONRPCRequestPayload) => Promise<any>
   }
+  /** resolves once the first VM runs, only then there is a web3 */
+  readonly ready: Promise<void>
+  private onReady: () => void
   private stopWorker: () => void
   private sendWorkerRequest: (cmd: string, payload?: object) => Promise<any>
   constructor (executionContext: ExecutionContext) {
     this.executionContext = executionContext
     this.worker = null
     this.provider = null
+    this.ready = new Promise((resolve) => { this.onReady = resolve })
   }
 
   getAccounts (cb) {
@@ -79,6 +83,7 @@ export class VMProvider {
             extendProvider(web3)
             this.web3 = web3
             this.executionContext.setWeb3(context, web3)
+            this.onReady()
             resolve({})
           } else {
             reject(new Error(msg.data.error.message || msg.data.error))

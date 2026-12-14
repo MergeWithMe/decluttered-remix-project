@@ -8,7 +8,6 @@ import { getFunction, getReceiveInterface, getConstructorInterface, visitContrac
 
 interface TransactionContext {
   provider: string
-  currency?: { name: string; symbol: string; decimals: number }
 }
 
 function addExecutionCosts (txResult, tx, execResult) {
@@ -110,17 +109,14 @@ export class TxListener {
         addExecutionCosts(txResult, tx, execResult)
         tx.envMode = context.provider
         tx.status = txResult.receipt.status
-        tx.isUserOp = txResult.tx.isUserOp
-        tx.originTo = txResult.tx.originTo
         this._resolve([tx], context)
       }).catch(error=>console.log(error))
     })
   }
 
   _captureContext (): TransactionContext {
-    const currency = this._api.getNetworkCurrency?.()
     // A wallet can change chains without changing its provider name.
-    return { provider: this.executionContext.getProvider(), currency: currency ? { ...currency } : undefined }
+    return { provider: this.executionContext.getProvider() }
   }
 
   /**

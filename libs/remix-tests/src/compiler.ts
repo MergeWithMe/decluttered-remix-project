@@ -4,7 +4,6 @@ import path from 'path'
 import deepequal from 'deep-equal'
 import Log from './logger'
 import { Compiler as RemixCompiler } from '@remix-project/remix-solidity'
-import { RemixURLResolver } from '@remix-project/remix-url-resolver'
 import { SrcIfc, CompilerConfiguration, CompilationErrors } from './types'
 const logger = new Log()
 const log = logger.logger
@@ -67,6 +66,16 @@ function processFile (filePath: string, sources: SrcIfc, isRoot = false) {
   sources[filePath] = { content }
 }
 
+/** Find a source as path, or in the node_modules folders from the tested folder upwards */
+function findSource (url: string, folder: string): string | null {
+  if (fs.existsSync(url)) return url
+  for (let parent = path.resolve(folder); ; parent = path.dirname(parent)) {
+    const file = path.join(parent, 'node_modules', url)
+    if (fs.existsSync(file)) return file
+    if (parent === path.dirname(parent)) return null
+  }
+}
+
 const userAgent = (typeof (navigator) !== 'undefined') && navigator.userAgent ? navigator.userAgent.toLowerCase() : '-'
 const isBrowser = !(typeof (window) === 'undefined' || userAgent.indexOf(' electron/') > -1)
 
@@ -91,11 +100,9 @@ export function compileFileOrFiles (filename: string, isDirectory: boolean, opts
   const filepath: string = (isDirectory ? filename : path.dirname(filename))
   const importsCallback = (url, cb) => {
     try {
-      if (fs.existsSync(url)) cb(null, fs.readFileSync(url, 'utf-8'))
-      else {
-        const urlResolver = new RemixURLResolver()
-        urlResolver.resolve(url).then((result) => cb(null, result.content)).catch((error) => cb(error.message))
-      }
+      const file = findSource(url, filepath)
+      if (file) cb(null, fs.readFileSync(file, 'utf-8'))
+      else cb(`${url} not found, neither as a file nor in node_modules`)
     } catch (e) {
       cb(e.message)
     }
@@ -131,19 +138,13 @@ export function compileFileOrFiles (filename: string, isDirectory: boolean, opts
       function loadCompiler (next) {
         compiler = new RemixCompiler(importsCallback)
         if (compilerConfig) {
-          const { currentCompilerUrl, evmVersion, optimize, runs } = compilerConfig
+          const { compiler: solc, evmVersion, optimize, runs } = compilerConfig
           if (evmVersion) compiler.set('evmVersion', evmVersion)
           if (optimize) compiler.set('optimize', optimize)
           if (runs) compiler.set('runs', runs)
-          if (currentCompilerUrl) {
-            compiler.loadRemoteVersion(currentCompilerUrl)
-            compiler.event.register('compilerLoaded', this, function (version, license) {
-              next()
-            })
-          } else {
-            compiler.onInternalCompilerLoaded()
-            next()
-          }
+          if (solc) compiler.useCompiler(solc)
+          else compiler.onInternalCompilerLoaded()
+          next()
         } else {
           compiler.onInternalCompilerLoaded()
           next()

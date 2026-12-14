@@ -1,7 +1,6 @@
 /* eslint-disable @nrwl/nx/enforce-module-boundaries */
-import { branch, desktopConnection, GitHubUser } from '@remix-api'
+import { branch } from '@remix-api'
 import { AppModalCancelTypes, ModalTypes } from '../types'
-import { ChecklistModalState } from '../actions/app'
 import { Template, TemplateGroup, TemplateOption } from 'libs/remix-ui/workspace/src/lib/utils/constants'
 
 export type ValidationResult = {
@@ -122,17 +121,8 @@ export interface GenericModal {
 }
 
 export interface AppState {
-    gitHubUser: GitHubUser
     currentBranch: branch
     needsGitInit: boolean
     canUseGit: boolean
-    showPopupPanel: boolean
-    showOverlayPanel: boolean
-    connectedToDesktop: desktopConnection
-    desktopClientConnected: desktopConnection
-    genericModalState?: GenericModal,
-    aiChatHistoryState?: { showAiChatHistory: boolean, closeAiChatHistory: boolean, toggleIsAiChatMaximized: boolean },
-    showSkillsModal?: boolean,
-    showChecklistModal?: ChecklistModalState
+    genericModalState?: GenericModal
 }
-

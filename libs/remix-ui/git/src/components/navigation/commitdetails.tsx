@@ -1,22 +1,18 @@
-import { faCaretUp, faCaretDown, faCaretRight, faArrowUp, faArrowDown, faArrowRotateRight } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import React, { useContext, useEffect } from "react";
-import { CommitSummary } from "../panels/commits/commitsummary";
-import { ReadCommitResult } from "isomorphic-git"
-import { branch } from "@remix-api";
+import { faCaretDown, faCaretRight } from '@fortawesome/free-solid-svg-icons'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import React from 'react'
+import { CommitSummary } from '../panels/commits/commitsummary'
+import { ReadCommitResult } from 'isomorphic-git'
 
 interface CommitDetailsNavigationProps {
   commit: ReadCommitResult,
-  checkout: (oid: string) => void
   eventKey: string
   activePanel: string
   callback: (eventKey: string) => void
-  isAheadOfRepo: boolean
-  branch: branch
 }
 
 export const CommitDetailsNavigation = (props: CommitDetailsNavigationProps) => {
-  const { commit, checkout, eventKey, activePanel, callback, isAheadOfRepo, branch } = props;
+  const { commit, eventKey, activePanel, callback } = props;
   const handleClick = () => {
     if (!callback) return
     if (activePanel === eventKey) {
@@ -27,12 +23,12 @@ export const CommitDetailsNavigation = (props: CommitDetailsNavigationProps) => 
   }
   return (
     <>
-      <div onClick={() => handleClick()} role={'button'} className={`pointer mb-2 mt-2 w-100 d-flex flex-row commit-navigation ${isAheadOfRepo ? 'text-success' : ''}`}>
+      <div onClick={() => handleClick()} role={'button'} className='pointer mb-2 mt-2 w-100 d-flex flex-row commit-navigation'>
         {
           activePanel === eventKey ? <FontAwesomeIcon className='' icon={faCaretDown}></FontAwesomeIcon> : <FontAwesomeIcon className='' icon={faCaretRight}></FontAwesomeIcon>
         }
 
-        <CommitSummary branch={branch} isAheadOfRepo={isAheadOfRepo} commit={commit} checkout={checkout}></CommitSummary>
+        <CommitSummary commit={commit}></CommitSummary>
       </div>
     </>
   );

@@ -1,4 +1,4 @@
-import React, { MouseEventHandler, useContext, useEffect, useState } from "react"
+import React, { useContext, useEffect } from "react"
 import { FileSystemContext } from "../contexts"
 import { appPlatformTypes, platformContext } from '@remix-ui/app'
 import { FormattedMessage, useIntl } from "react-intl"
@@ -6,7 +6,6 @@ import '../css/electron-menu.css'
 import { CustomTooltip } from '@remix-ui/helper'
 
 export const ElectronMenu = (props: {
-  clone: () => void,
   createWorkspace: () => void,
  }) => {
   const platform = useContext(platformContext)
@@ -34,8 +33,7 @@ export const ElectronMenu = (props: {
         <div className="p-3 d-flex flex-column h-100">
           <div>
             <div data-id="openFolderButton" onClick={async () => { await openFolderElectron(null) }} className='btn btn-primary mb-2 w-100'><FormattedMessage id="electron.openFolder" /></div>
-            <div data-id="createWorkspaceButton" onClick={async () => { await props.createWorkspace() }} className='btn btn-primary mb-2 w-100'><FormattedMessage id="electron.createProject" /></div>
-            <div data-id="cloneFromGitButton" onClick={async () => { props.clone() }} className='btn btn-primary mb-3 w-100'><FormattedMessage id="electron.gitClone" /></div>
+            <div data-id="createWorkspaceButton" onClick={async () => { await props.createWorkspace() }} className='btn btn-primary mb-3 w-100'><FormattedMessage id="electron.createProject" /></div>
           </div>
 
           {global.fs.browser.recentFolders.length > 0 ?

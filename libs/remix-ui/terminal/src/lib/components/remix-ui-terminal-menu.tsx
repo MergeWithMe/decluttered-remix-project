@@ -1,5 +1,5 @@
 import { CustomTooltip } from '@remix-ui/helper'
-import React, { useState, useEffect, useRef, useContext } from 'react' // eslint-disable-line
+import React, { useEffect, useContext } from 'react' // eslint-disable-line
 import { FormattedMessage, useIntl } from 'react-intl'
 import { listenOnNetworkAction } from '../actions/terminalAction'
 import { TerminalContext } from '../context'

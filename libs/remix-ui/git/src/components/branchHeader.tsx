@@ -1,20 +1,17 @@
 import React, { useEffect, useState } from 'react'
-import { gitActionsContext, pluginActionsContext } from '../state/context'
+import { pluginActionsContext } from '../state/context'
 import { ReadCommitResult } from "isomorphic-git"
 import { gitPluginContext } from './gitui'
+
 export const BranchHeader = () => {
 
   const context = React.useContext(gitPluginContext)
-  const actions = React.useContext(gitActionsContext)
   const pluginActions = React.useContext(pluginActionsContext)
   const [changed, setChanged] = useState(false)
   const [isDetached, setIsDetached] = useState(false)
   const [latestCommit, setLatestCommit] = useState<ReadCommitResult>(null)
 
   useEffect(() => {
-    if (context.currentBranch) {
-      actions.getBranchDifferences(context.currentBranch, null, context)
-    }
     if (!context.currentBranch || (context.currentBranch && context.currentBranch.name === '')) {
       if (context.currentHead === '') {
         setIsDetached(false)
@@ -33,23 +30,13 @@ export const BranchHeader = () => {
         }
       }
     }
-  }, [context.currentBranch, context.commits, context.branches, context.remotes, context.currentHead, context.defaultRemote])
+  }, [context.currentBranch, context.commits, context.branches, context.currentHead])
 
   useEffect(() => {
     if (context.fileStatusResult) {
-      const total = context.allchangesnotstaged.length
-      const badges = total + context.staged.length
       setChanged((context.deleted.length > 0 || context.staged.length > 0 || context.untracked.length > 0 || context.modified.length > 0))
     }
   }, [context.fileStatusResult, context.modified, context.allchangesnotstaged, context.untracked, context.deleted])
-
-  const getName = () => {
-    const url = context.currentBranch?.remote?.url
-    if (!url) return
-    const regex = /https:\/\/github\.com\/[^/]+\/([^/]+)(?:\.git)?/;
-    const match = url.match(regex)
-    return match ? match[1] : null
-  }
 
   const showDetachedWarningText = async () => {
     await pluginActions.showAlert({
@@ -63,13 +50,6 @@ export const BranchHeader = () => {
       <div className="container-fluid px-0">
         <div className="d-flex flex-column pt-1 mb-1">
           <div className="d-flex flex-column justify-content-start align-items-start w-100">
-            {getName() ? (
-              <span className={`text-truncate overflow-hidden whitespace-nowrap w-100`}>
-                {getName() ?? ''}
-                {context.currentBranch && context.currentBranch.remote && context.currentBranch.remote.name ? ` on ${context.currentBranch.remote.name}` : ''}
-              </span>
-            ) : null
-            }
             {context.currentBranch && context.currentBranch.name ?
               <span className="text-secondary text-truncate overflow-hidden whitespace-nowrap w-100">
                 <i className="fa fa-code-branch me-1"></i>{context.currentBranch && context.currentBranch.name}{changed?'*':''}

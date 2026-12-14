@@ -3,8 +3,8 @@
 # Ignore node_modules
 ./node_modules
 
-# Ignore e2e files
-./apps/remix-ide-e2e/*
+# Ignore compilers and bundled packages
+./vendor
 
 # Ignore build artefacts
 ./dist

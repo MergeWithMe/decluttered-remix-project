@@ -1,41 +1,29 @@
 /* global Node, requestAnimationFrame */   // eslint-disable-line
 import React from 'react' // eslint-disable-line
-import { RemixUiTerminal, RemixUITerminalWrapper } from '@remix-ui/terminal' // eslint-disable-line
+import { RemixUITerminalWrapper } from '@remix-ui/terminal' // eslint-disable-line
 import { Plugin } from '@remixproject/engine'
 import * as packageJson from '../../../../../package.json'
 import { Registry } from '@remix-project/remix-lib'
 import { PluginViewWrapper } from '@remix-ui/helper'
-import vm from 'vm'
 import EventManager from '../../lib/events'
-
-import { CompilerImports } from '@remix-project/core-plugin' // eslint-disable-line
-import { RemixUiXterminals } from '@remix-ui/xterm'
-import { trackMatomoEvent } from '@remix-api'
-
-const KONSOLES = []
-
-function register(api) { KONSOLES.push(api) }
 
 const profile = {
   displayName: 'Terminal',
   name: 'terminal',
-  methods: ['log', 'logHtml', 'logCopyableValues', 'togglePanel', 'isPanelHidden', 'maximizePanel', 'getLogs'],
+  methods: ['log', 'logHtml', 'logCopyableValues', 'togglePanel', 'isPanelHidden', 'maximizePanel'],
   events: [],
   description: 'Remix Web3 terminal',
   version: packageJson.version
 }
 
 export default class Terminal extends Plugin {
-  fileImport: CompilerImports
   event: any
   globalRegistry: Registry
   element: HTMLDivElement
   eventsDecoder: any
   txListener: any
   _deps: { fileManager: any; editor: any; compilersArtefacts: any; offsetToLineColumnConverter: any }
-  commandHelp: { 'remix.loadgist(id)': string; 'remix.loadurl(url)': string; 'remix.execute(filepath)': string; 'remix.exeCurrent()': string; 'remix.help()': string }
   blockchain: any
-  vm: typeof vm
   _api: any
   _opts: any
   config: any
@@ -48,7 +36,6 @@ export default class Terminal extends Plugin {
   _components: any
   _commands: any
   commands: any
-  _JOURNAL: any[]
   _jobs: any[]
   _INDEX: any
   _shell: any
@@ -63,7 +50,6 @@ export default class Terminal extends Plugin {
     this.isMaximized = false
     this.isDebugging = false
     this.debuggerCallStack = []
-    this.fileImport = new CompilerImports()
     this.event = new EventManager()
     this.globalRegistry = Registry.getInstance()
     this.element = document.createElement('div')
@@ -78,15 +64,7 @@ export default class Terminal extends Plugin {
       compilersArtefacts: this.globalRegistry.get('compilersartefacts').api,
       offsetToLineColumnConverter: this.globalRegistry.get('offsettolinecolumnconverter').api
     }
-    this.commandHelp = {
-      'remix.loadgist(id)': 'Load a gist in the file explorer.',
-      'remix.loadurl(url)': 'Load the given url in the file explorer. The url can be of type github, swarm, ipfs or raw http',
-      'remix.execute(filepath)': 'Run the script specified by file path. If filepath is empty, script currently displayed in the editor is executed.',
-      'remix.exeCurrent()': 'Run the script currently displayed in the editor',
-      'remix.help()': 'Display this help message'
-    }
     this.blockchain = opts.blockchain
-    this.vm = vm
     this._api = api
     this._opts = opts
     this.config = this.globalRegistry.get('config').api
@@ -101,7 +79,6 @@ export default class Terminal extends Plugin {
     this._components = {}
     this._commands = {}
     this.commands = {}
-    this._JOURNAL = []
     this._jobs = []
     this._INDEX = {}
     this._INDEX.all = []
@@ -109,7 +86,6 @@ export default class Terminal extends Plugin {
     this._INDEX.commands = {}
     this._INDEX.commandsMain = {}
     if (opts.shell) this._shell = opts.shell // ???
-    register(this)
     this.event.register('debuggingRequested', async (hash: any) => {
       // TODO should probably be in the run module
       if (!await this._opts.appManager.isActive('debugger')) await this._opts.appManager.activatePlugin('debugger')
@@ -159,7 +135,6 @@ export default class Terminal extends Plugin {
       if (this.isHidden) {
         const terminalPanel = document.querySelector('.terminal-wrap')
         terminalPanel?.classList.add('d-none')
-        trackMatomoEvent(this, { category: 'topbar', action: 'terminalPanel', name: 'hiddenOnLoad', isClick: false })
       }
     } else {
       // Initialize with default state if not found
@@ -210,7 +185,6 @@ export default class Terminal extends Plugin {
     const terminalPanel = document.querySelector('.terminal-wrap')
     this.isHidden = false
     terminalPanel?.classList.remove('d-none')
-    trackMatomoEvent(this, { category: 'topbar', action: 'terminalPanel', name: 'shownOnLog', isClick: false })
     this.emit('terminalPanelShown')
 
     // Persist the state
@@ -227,7 +201,6 @@ export default class Terminal extends Plugin {
     if (this.isHidden) {
       this.isHidden = false
       terminalPanel?.classList.remove('d-none')
-      trackMatomoEvent(this, { category: 'topbar', action: 'terminalPanel', name: 'shownOnToggleIconClick', isClick: false })
       this.emit('terminalPanelShown')
     } else {
       this.isHidden = true
@@ -249,7 +222,6 @@ export default class Terminal extends Plugin {
       }
 
       terminalPanel?.classList.add('d-none')
-      trackMatomoEvent(this, { category: 'topbar', action: 'terminalPanel', name: 'hiddenOnToggleIconClick', isClick: false })
       this.emit('terminalPanelHidden')
     }
     // Persist the hidden state and plugin profile to panelStates
@@ -263,15 +235,6 @@ export default class Terminal extends Plugin {
 
   isPanelHidden() {
     return this.isHidden
-  }
-
-  getLogs() {
-    // Return logs from terminalApi if available, otherwise return from _JOURNAL
-    if (this.terminalApi && this.terminalApi.getJournal) {
-      return this.terminalApi.getJournal()
-    }
-    // Fallback to _JOURNAL if terminalApi is not ready
-    return this._JOURNAL || []
   }
 
   async maximizePanel() {
@@ -292,7 +255,6 @@ export default class Terminal extends Plugin {
       }
 
       this.isMaximized = true
-      trackMatomoEvent(this, { category: 'topbar', action: 'terminalPanel', name: 'maximized', isClick: false })
       this.emit('terminalPanelMaximized')
     } else {
       // Show all main panel content
@@ -310,7 +272,6 @@ export default class Terminal extends Plugin {
       }
 
       this.isMaximized = false
-      trackMatomoEvent(this, { category: 'topbar', action: 'terminalPanel', name: 'restored', isClick: false })
       this.emit('terminalPanelRestored')
     }
     this.renderComponent()

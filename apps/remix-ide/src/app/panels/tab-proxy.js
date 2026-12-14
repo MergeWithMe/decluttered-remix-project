@@ -21,57 +21,10 @@ export default class TabProxy extends Plugin {
     this._handlers = {}
     this.loadedTabs = []
     this.dispatch = null
-    this.themeQuality = 'dark'
-    this.maximize = false
-    this.isDebugging = false
     this.canRunScenario = false
   }
 
   async onActivation () {
-    this.on('theme', 'themeChanged', (theme) => {
-      this.themeQuality = theme.quality
-      // update invert for all icons
-      this.renderComponent()
-    })
-
-    // Track if debugging session is actually active (not just the button state)
-    this.debuggingSessionActive = false
-
-    // Listen for debugger events to update isDebugging state
-    this.on('debugger', 'debuggingStarted', () => {
-      this.debuggingSessionActive = true
-      this.isDebugging = true
-      this.renderComponent()
-    })
-
-    this.on('debugger', 'debuggingStopped', () => {
-      this.debuggingSessionActive = false
-      this.isDebugging = false
-      this.renderComponent()
-    })
-
-    // Listen for side panel plugin changes
-    this.on('sidePanel', 'focusChanged', (pluginName) => {
-      if (pluginName === 'debugger' && this.debuggingSessionActive) {
-        // Returning to debugger while debugging is in progress - show Ask RemixAI button
-        this.isDebugging = true
-        this.renderComponent()
-      } else if (pluginName !== 'debugger' && pluginName !== 'remixaiassistant' && this.isDebugging) {
-        // Switching away from debugger - hide Ask RemixAI button (but not when showing AI assistant)
-        this.isDebugging = false
-        this.renderComponent()
-      }
-    })
-
-    // Also listen for menuicons changes (for main panel plugins)
-    this.on('menuicons', 'showContent', (pluginName) => {
-      // Don't hide Ask RemixAI button when switching to AI assistant during debugging
-      if (pluginName !== 'debugger' && pluginName !== 'remixaiassistant' && this.isDebugging) {
-        this.isDebugging = false
-        this.renderComponent()
-      }
-    })
-
     this.on('fileManager', 'filesAllClosed', () => {
       this.call('manager', 'activatePlugin', 'home')
       this.focus('home')
@@ -207,13 +160,9 @@ export default class TabProxy extends Plugin {
     })
 
     this.on('fileManager', 'openDiff', (commit) => {
-      // A change RemixAI already made: file name, RemixAI icon, full path in the tooltip.
-      // Its hashes all start with "remixai-", so its name keeps both of them whole: each change gets its own tab
-      const aiApplied = commit.source === 'ai-applied'
-      const hash = commit.hashModified? commit.hashModified.substring(0,6): 'Working Tree'
-      const name = aiApplied ? `${commit.path} (${commit.hashOriginal}..${commit.hashModified})` : `${commit.path} (${hash})`
-      const title = aiApplied ? `${commit.path.split('/').pop()} · RemixAI edit` : name
-      this.addTab(name, title, async () => {
+      const hash = commit.hashModified ? commit.hashModified.substring(0, 6) : 'Working Tree'
+      const name = `${commit.path} (${hash})`
+      this.addTab(name, name, async () => {
         await this.fileManager.diff(commit)
         this.event.emit('openDiff', commit)
         this.emit('openDiff', commit)
@@ -223,9 +172,7 @@ export default class TabProxy extends Plugin {
         await this.fileManager.closeDiff(commit)
         this.event.emit('closeDiff', commit)
         this.emit('closeDiff', commit)
-      },
-      aiApplied ? 'assets/img/remixai-logoAI.svg' : undefined,
-      aiApplied ? `${commit.path} · RemixAI edit` : '')
+      })
       this.tabsApi.activateTab(name)
     })
 
@@ -259,19 +206,9 @@ export default class TabProxy extends Plugin {
       this.tabsApi.setFileDecorations(items)
     })
 
-    try {
-      this.themeQuality = (await this.call('theme', 'currentTheme') ).quality
-    } catch (e) {
-      console.log('theme plugin has an issue: ', e)
-    }
-    try {
-      const currentFile = await this.call('fileManager', 'getCurrentFile')
-      if (currentFile) {
-        await this.checkIfCanRunScenario(currentFile)
-      }
-    } catch (error) {
-      console.error('Error getting current file:', error)
-    }
+    // rejects as long as no file is open
+    const currentFile = await this.call('fileManager', 'getCurrentFile').catch(() => null)
+    if (currentFile) await this.checkIfCanRunScenario(currentFile)
 
     this.renderComponent()
   }
@@ -366,14 +303,9 @@ export default class TabProxy extends Plugin {
   addTab (name, title, switchTo, close, icon, description = '', show = true) {
     if (this._handlers[name]) return this.renderComponent()
 
-    if ((name.endsWith('.vy') && icon === undefined) || title.includes('Vyper')) {
-      icon = 'assets/img/vyperLogo2.webp'
-    }
     if (title === 'Solidity Compile Details') {
       icon = 'assets/img/solidity.webp'
     }
-
-
 
     var slash = name.split('/')
     const tabPath = slash.reverse()
@@ -465,10 +397,6 @@ export default class TabProxy extends Plugin {
     return null
   }
 
-  addHandler (type, fn) {
-    this.handlers[type] = fn
-  }
-
   setDispatch (dispatch) {
     this.dispatch = dispatch
     this.renderComponent()
@@ -484,9 +412,6 @@ export default class TabProxy extends Plugin {
       onZoomIn={state.onZoomIn}
       onZoomOut={state.onZoomOut}
       onReady={state.onReady}
-      themeQuality={state.themeQuality}
-      maximize={this.maximize}
-      isDebugging={state.isDebugging}
       canRunScenario={state.canRunScenario}
     />
   }
@@ -534,8 +459,6 @@ export default class TabProxy extends Plugin {
       onZoomIn,
       onZoomOut,
       onReady,
-      themeQuality: this.themeQuality,
-      isDebugging: this.isDebugging,
       canRunScenario: this.canRunScenario
     })
   }

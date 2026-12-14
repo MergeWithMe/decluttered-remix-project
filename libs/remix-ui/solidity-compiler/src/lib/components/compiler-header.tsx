@@ -14,11 +14,10 @@ export const frameworkNames: Record<Exclude<CompileWithValue, 'remix'>, string> 
 
 interface CompilerHeaderProps {
   showMenu: boolean
-  onAddCustomCompiler: () => void
   onShowLicense: () => void
 }
 
-// COMPILER label and its ⋯ menu of rare actions
+// COMPILER label and its ⋯ menu
 export const CompilerHeader = (props: CompilerHeaderProps) => {
   const intl = useIntl()
 
@@ -30,8 +29,6 @@ export const CompilerHeader = (props: CompilerHeaderProps) => {
           label={intl.formatMessage({ id: 'solidity.moreCompilerOptions' })}
           dataId="compilerMoreMenu"
           items={[
-            { icon: 'fas fa-plus', text: <FormattedMessage id="solidity.addACustomCompiler" />, sub: <FormattedMessage id="solidity.addACustomCompilerSub" />, dataId: 'compilerAddCustomCompiler', onClick: props.onAddCustomCompiler },
-            'divider',
             { icon: 'far fa-file-certificate', text: <FormattedMessage id="solidity.compilerLicenseMenu" />, dataId: 'compilerShowLicense', onClick: props.onShowLicense }
           ]}
         />

@@ -1,9 +1,14 @@
 import { Profile } from "@remixproject/plugin-utils";
-import { ElectronBasePlugin, ElectronBasePluginClient } from "@remixproject/plugin-electron"
+import { ElectronBasePlugin } from "@remixproject/plugin-electron"
 
 import { ElectronBasePluginRemixdClient } from "../lib/remixd"
 import * as utils from '../lib/utils'
-import { existsSync, readdirSync, readFileSync, unlinkSync } from "fs-extra";
+import { offlineEnv } from '../lib/offlineEnv'
+import { existsSync, readdirSync, readFileSync, unlinkSync } from 'fs'
+import { execFile, spawn } from 'child_process'
+import { promisify } from 'util'
+
+const execFileAsync = promisify(execFile)
 
 export interface OutputStandard {
   description: string
@@ -17,7 +22,6 @@ export interface OutputStandard {
   [key: string]: any
 }
 
-const { spawn, execSync } = require('child_process') // eslint-disable-line
 const profile: Profile = {
   name: 'slither',
   displayName: 'electron slither',
@@ -86,112 +90,86 @@ class SlitherPluginClient extends ElectronBasePluginRemixdClient {
     return standardReport
   }
 
-  analyse(filePath: string, compilerConfig: Record<string, any>) {
-    return new Promise((resolve, reject) => {
-      const options = { cwd: this.currentSharedFolder, shell: true }
+  private async run(command: string, args: string[]): Promise<string> {
+    const { stdout } = await execFileAsync(command, args, { cwd: this.currentSharedFolder, env: offlineEnv() })
+    return stdout
+  }
 
-      const { currentVersion, optimize, evmVersion } = compilerConfig
-      if (currentVersion && currentVersion.includes('+commit')) {
-        // Get compiler version with commit id e.g: 0.8.2+commit.661d110
-        const versionString: string = currentVersion.substring(0, currentVersion.indexOf('+commit') + 16)
-        this.log(`[Slither Analysis]: Compiler version is ${versionString}`)
-        let solcOutput: Buffer
-        // Check solc current installed version
-        try {
-          solcOutput = execSync('solc --version', options)
-        } catch (err) {
-          this.error(err)
-          reject(new Error('Error in running solc command'))
-        }
-        if (!solcOutput.toString().includes(versionString)) {
-          this.log('[Slither Analysis]: Compiler version is different from installed solc version')
-          // Get compiler version without commit id e.g: 0.8.2
-          const version: string = versionString.substring(0, versionString.indexOf('+commit'))
-          // List solc versions installed using solc-select
-          try {
-            const solcSelectInstalledVersions: Buffer = execSync('solc-select versions', options)
-            // Check if required version is already installed
-            if (!solcSelectInstalledVersions.toString().includes(version)) {
-              this.log(`[Slither Analysis]: Installing ${version} using solc-select`)
-              // Install required version
-              execSync(`solc-select install ${version}`, options)
-            }
-            this.log(`[Slither Analysis]: Setting ${version} as current solc version using solc-select`)
-            // Set solc current version as required version
-            execSync(`solc-select use ${version}`, options)
-          } catch (err) {
-            this.error(err)
-            reject(new Error('Error in running solc-select command'))
-          }
-        } else this.log('[Slither Analysis]: Compiler version is same as installed solc version')
-      }
-      // Allow paths and set solc remapping for import URLs
-      const fileContent = readFileSync(utils.absolutePath(filePath, this.currentSharedFolder), 'utf8')
-      const importsArr = fileContent.match(/import ['"][^.|..](.+?)['"];/g)
-      let remaps = ''
-      if (importsArr?.length) {
-        const { remapString } = this.mapNpmDepsDir(importsArr)
-        remaps = remapString.trim()
-      }
-      const optimizeOption: string = optimize ? '--optimize' : ''
-      const evmOption: string = evmVersion ? `--evm-version ${evmVersion}` : ''
-      let solcArgs = ''
-      if (optimizeOption) {
-        solcArgs += optimizeOption + ' '
-      }
-      if (evmOption) {
-        if (!solcArgs.endsWith(' ')) solcArgs += ' '
-        solcArgs += evmOption
-      }
-      if (solcArgs) {
-        solcArgs = `--solc-args "${solcArgs.trimStart()}"`
-      }
-      const solcRemaps = remaps ? `--solc-remaps "${remaps}"` : ''
+  /** Slither compiles with the installed `solc`, which has to be the version selected in the compiler tab. */
+  private async selectSolc(currentVersion: string): Promise<void> {
+    // Get compiler version with commit id e.g: 0.8.2+commit.661d110
+    const versionString: string = currentVersion.substring(0, currentVersion.indexOf('+commit') + 16)
+    this.log(`[Slither Analysis]: Compiler version is ${versionString}`)
+    // Get compiler version without commit id e.g: 0.8.2
+    const version: string = versionString.substring(0, versionString.indexOf('+commit'))
 
-      const outputFile = 'remix-slither-report.json'
-      try {
-        // We don't keep the previous analysis
-        const outputFilePath = utils.absolutePath(outputFile, this.currentSharedFolder)
-        if (existsSync(outputFilePath)) unlinkSync(outputFilePath)
-      } catch (e) {
-        this.error('unable to remove the output file')
-        this.error(e.message)
-      }
-      const cmd = `slither ${filePath} ${solcArgs} ${solcRemaps} --json ${outputFile}`
-      this.log('[Slither Analysis]: Running Slither...')
-      // Added `stdio: 'ignore'` as for contract with NPM imports analysis which is exported in 'stderr'
-      // get too big and hangs the process. We process analysis from the report file only
-      const child = spawn(cmd, { cwd: this.currentSharedFolder, shell: true, stdio: 'ignore' })
+    const installed = await this.run('solc', ['--version']).catch(() => '')
+    if (installed.includes(versionString)) {
+      this.log('[Slither Analysis]: Compiler version is same as installed solc version')
+      return
+    }
+    this.log('[Slither Analysis]: Compiler version is different from installed solc version')
+    // one version per line, the active one is followed by a remark
+    const selectable = await this.run('solc-select', ['versions']).catch(() => '')
+    if (!selectable.split('\n').some((line) => line.trim().split(' ')[0] === version)) {
+      throw new Error(`Slither needs a native solc ${version}, which is not installed. Remix Local does not download compilers. Install it yourself (for example with "solc-select install ${version}") or select an installed version in the Solidity compiler.`)
+    }
+    this.log(`[Slither Analysis]: Setting ${version} as current solc version using solc-select`)
+    await this.run('solc-select', ['use', version])
+  }
 
-      const response = {}
-      child.on('close', () => {
-        const outputFileAbsPath: string = utils.absolutePath(outputFile, this.currentSharedFolder)
-        // Check if slither report file exists
-        if (existsSync(outputFileAbsPath)) {
-          let report = readFileSync(outputFileAbsPath, 'utf8')
-          report = JSON.parse(report)
-          if (report['success']) {
-            response['status'] = true
-            if (!report['results'] || !report['results'].detectors || !report['results'].detectors.length) {
-              response['count'] = 0
-            } else {
-              const { detectors } = report['results']
-              response['count'] = detectors.length
-              response['data'] = this.transform(detectors)
-            }
+  async analyse(filePath: string, compilerConfig: Record<string, any>) {
+    try {
+      return await this.runSlither(filePath, compilerConfig)
+    } catch (err) {
+      this.error(`[Slither Analysis]: ${err.message}`)
+      throw err
+    }
+  }
 
-            resolve(response)
-          } else {
-            this.log(report['error'])
-            reject(new Error('Error in running Slither Analysis.'))
-          }
-        } else {
-          this.error('Error in generating Slither Analysis Report. Make sure Slither is properly installed.')
-          reject(new Error('Error in generating Slither Analysis Report. Make sure Slither is properly installed.'))
-        }
+  private async runSlither(filePath: string, compilerConfig: Record<string, any>) {
+    const { currentVersion, optimize, evmVersion } = compilerConfig
+    if (currentVersion && currentVersion.includes('+commit')) await this.selectSolc(currentVersion)
+
+    // Allow paths and set solc remapping for import URLs
+    const fileContent = readFileSync(utils.absolutePath(filePath, this.currentSharedFolder), 'utf8')
+    const importsArr = fileContent.match(/import ['"][^.|..](.+?)['"];/g)
+    const remaps = importsArr?.length ? this.mapNpmDepsDir(importsArr).remapString.trim() : ''
+    const solcArgs = [optimize ? '--optimize' : '', evmVersion ? `--evm-version ${evmVersion}` : ''].filter(Boolean).join(' ')
+
+    const outputFile = 'remix-slither-report.json'
+    const outputFilePath = utils.absolutePath(outputFile, this.currentSharedFolder)
+    try {
+      // We don't keep the previous analysis
+      if (existsSync(outputFilePath)) unlinkSync(outputFilePath)
+    } catch (e) {
+      this.error('unable to remove the output file')
+      this.error(e.message)
+    }
+
+    this.log('[Slither Analysis]: Running Slither...')
+    const args = [filePath]
+    // the value starts with a dash, as a separate argument it would be taken for an option
+    if (solcArgs) args.push(`--solc-args=${solcArgs}`)
+    if (remaps) args.push(`--solc-remaps=${remaps}`)
+    args.push('--json', outputFile)
+    await new Promise<void>((resolve, reject) => {
+      // `stdio: 'ignore'` as the analysis of a contract with NPM imports, which is exported in 'stderr',
+      // gets too big and hangs the process. We process analysis from the report file only
+      const child = spawn('slither', args, { cwd: this.currentSharedFolder, env: offlineEnv(), stdio: 'ignore' })
+      child.on('error', (err: NodeJS.ErrnoException) => {
+        reject(err.code === 'ENOENT' ? new Error('Slither is not installed: the command "slither" was not found. Remix Local does not install it.') : err)
       })
+      child.on('close', () => resolve())
     })
+
+    if (!existsSync(outputFilePath)) {
+      throw new Error('Error in generating Slither Analysis Report. Make sure Slither is properly installed.')
+    }
+    const report = JSON.parse(readFileSync(outputFilePath, 'utf8'))
+    if (!report.success) throw new Error(`Error in running Slither Analysis. ${report.error}`)
+    const detectors = report.results?.detectors
+    if (!detectors?.length) return { status: true, count: 0 }
+    return { status: true, count: detectors.length, data: this.transform(detectors) }
   }
 }
-
-

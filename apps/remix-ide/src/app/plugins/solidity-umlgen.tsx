@@ -1,11 +1,9 @@
 /* eslint-disable @nrwl/nx/enforce-module-boundaries */
 import { ViewPlugin } from '@remixproject/engine-web'
 import React from 'react'
-import { trackMatomoEvent } from '@remix-api'
 // eslint-disable-next-line @nrwl/nx/enforce-module-boundaries
 import { RemixUiSolidityUmlGen } from '@remix-ui/solidity-uml-gen'
 import { ISolidityUmlGen, ThemeQualityType, ThemeSummary } from 'libs/remix-ui/solidity-uml-gen/src/types'
-import { RemixAppManager } from 'libs/remix-ui/plugin-manager/src/types'
 import { normalizeContractPath } from 'libs/remix-ui/solidity-compiler/src/lib/logic/flattenerUtilities'
 import { convertAST2UmlClasses } from 'sol2uml/lib/converterAST2Classes'
 import type { UmlClass } from 'sol2uml/lib/umlClass'
@@ -59,9 +57,8 @@ export class SolidityUmlGen extends ViewPlugin implements ISolidityUmlGen {
   umlClasses: UmlClass[] = []
   mainClassId: number | undefined
 
-  appManager: RemixAppManager
   dispatch: React.Dispatch<any> = () => {}
-  constructor(appManager: RemixAppManager) {
+  constructor() {
     super(profile)
     this.currentFile = ''
     this.svgPayload = ''
@@ -71,7 +68,6 @@ export class SolidityUmlGen extends ViewPlugin implements ISolidityUmlGen {
     this.themeName = ''
 
     this.activeTheme = {} as ThemeSummary
-    this.appManager = appManager
     this.element = document.createElement('div')
     this.element.setAttribute('id', 'sol-uml-gen')
   }
@@ -105,7 +101,6 @@ export class SolidityUmlGen extends ViewPlugin implements ISolidityUmlGen {
         this.mainClassId = findMainClass(this.umlClasses, this.currentFile)?.id
         this.activeTheme = await this.call('theme', 'currentTheme')
         this.updatedSvg = await this.renderDiagram(true)
-        trackMatomoEvent(this, { category: 'solidityumlgen', action: 'umlgenerated', isClick: false })
       } catch (error) {
         console.error('Solidity UML Generator:', error)
         this.umlClasses = []
@@ -185,7 +180,6 @@ export class SolidityUmlGen extends ViewPlugin implements ISolidityUmlGen {
   generateCustomAction = async (action: customAction) => {
     this.triggerGenerateUml = true
     this.updatedSvg = this.updatedSvg.startsWith('<?xml') ? '' : this.updatedSvg
-    trackMatomoEvent(this, { category: 'solidityumlgen', action: 'activated', isClick: true })
     await this.generateUml(action.path[0])
   }
 

@@ -5,6 +5,7 @@ import { AppModal, ModalTypes } from '@remix-ui/app'
 import { BasicVMProvider } from './vm-provider'
 import { Hardfork } from '@ethereumjs/common'
 import { Select } from '@remix-ui/helper'
+import { assertLocalUrl, isLocalUrl, LOCAL_ONLY_MESSAGE } from '@remix-project/remix-lib'
 
 const evmTypeOptions = Object.keys(Hardfork).map((key) => ({ value: Hardfork[key], label: key }))
 
@@ -34,9 +35,9 @@ export class CustomForkVMProvider extends BasicVMProvider {
     super(
       {
         name: 'vm-custom-fork',
-        displayName: 'Custom fork - Remix VM',
+        displayName: 'Fork from local archive node - Remix VM',
         kind: 'provider',
-        description: 'Custom fork - Remix VM',
+        description: 'Fork from local archive node - Remix VM',
         methods: ['sendAsync', 'init'],
         version: packageJson.version
       },
@@ -60,7 +61,7 @@ export class CustomForkVMProvider extends BasicVMProvider {
             <label className="mt-3 mb-1">
               <FormattedMessage id="udapp.nodeUrl" />
             </label>
-            <input data-id="CustomForkNodeUrl" name="nodeUrl" type="text" className="border form-control border-end-0" />
+            <input data-id="CustomForkNodeUrl" name="nodeUrl" type="text" placeholder="http://127.0.0.1:8545" className="border form-control border-end-0" />
           </div>
           <div>
             <label className="mt-3 mb-1">
@@ -89,10 +90,10 @@ export class CustomForkVMProvider extends BasicVMProvider {
           title: this.profile.displayName,
           message: body(),
           validationFn: (data: any) => {
-            if (data.nodeUrl !== '' && !data.nodeUrl.startsWith('http')) {
+            if (data.nodeUrl !== '' && !isLocalUrl(data.nodeUrl)) {
               return {
                 valid: false,
-                message: 'node URL should be a valid URL'
+                message: LOCAL_ONLY_MESSAGE
               }
             }
             if (data.blockNumber !== 'latest' && isNaN(data.blockNumber)) {
@@ -123,8 +124,8 @@ export class CustomForkVMProvider extends BasicVMProvider {
       })
     })()
     this.fork = result.evmType
-    this.nodeUrl = result.nodeUrl
-    if (this.nodeUrl) {
+    if (result.nodeUrl) {
+      this.nodeUrl = assertLocalUrl(result.nodeUrl)
       const block = result.blockNumber
       this.blockNumber = block === 'latest' ? 'latest' : parseInt(block)
     } else {

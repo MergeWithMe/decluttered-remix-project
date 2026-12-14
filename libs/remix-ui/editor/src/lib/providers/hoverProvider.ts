@@ -12,7 +12,7 @@ export class RemixHoverProvider implements monacoTypes.languages.HoverProvider {
   }
 
   provideHover = async function (model: monacoTypes.editor.ITextModel, position: monacoTypes.Position): Promise<monacoTypes.languages.Hover> {
-    // Only the code editor's own files: other editors (the RemixAI changes panel) use in-memory models
+    // Only the code editor's own files: other editors (the contract wizard) use in-memory models
     if (model.uri.scheme === 'inmemory') return null
     const cursorPosition = this.props.editorAPI.getHoverPosition(position)
     const nodeAtPosition = await this.props.plugin.call('codeParser', 'definitionAtPosition', cursorPosition)
@@ -22,20 +22,6 @@ export class RemixHoverProvider implements monacoTypes.languages.HoverProvider {
       contents.push({
         value: await this.props.plugin.call('codeParser', 'getNodeDocumentation', node)
       })
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const getScope = async (node: any) => {
-      if (node.id) {
-        contents.push({
-          value: `id: ${node.id}`
-        })
-      }
-      if (node.scope) {
-        contents.push({
-          value: `scope: ${node.scope}`
-        })
-      }
     }
 
     const getLinks = async (node: any) => {
@@ -87,8 +73,8 @@ export class RemixHoverProvider implements monacoTypes.languages.HoverProvider {
       if (nodeAtPosition.absolutePath) {
         try {
           const currentFile = await this.props.plugin.call('fileManager', 'file')
-          const resolved = await this.props.plugin.call('resolutionIndex', 'resolvePath', currentFile, nodeAtPosition.absolutePath)
-          if (resolved && resolved !== nodeAtPosition.absolutePath) {
+          const resolved = await this.props.plugin.call('contentImport', 'resolvePath', currentFile, nodeAtPosition.absolutePath)
+          if (resolved !== nodeAtPosition.absolutePath) {
             contents.push({ value: `${resolved}` })
           }
         } catch (_) { /* ignore */ }

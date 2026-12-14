@@ -26,8 +26,7 @@ import RenderKnownTransactions from './components/RenderKnownTransactions' // es
 import DebuggerCallStack from './components/DebuggerCallStack' // eslint-disable-line
 import { showCopyableValues } from './components/CopyableValues' // eslint-disable-line
 import parse from 'html-react-parser'
-import { EMPTY_BLOCK, KNOWN_TRANSACTION, RemixUiTerminalProps, SET_ISVM, SET_OPEN, UNKNOWN_TRANSACTION, COPYABLE_VALUES } from './types/terminalTypes'
-import { wrapScript } from './utils/wrapScript'
+import { EMPTY_BLOCK, KNOWN_TRANSACTION, RemixUiTerminalProps, SET_ISVM, SET_OPEN, UNKNOWN_TRANSACTION } from './types/terminalTypes'
 import { TerminalContext } from './context'
 
 /* eslint-disable-next-line */
@@ -36,7 +35,7 @@ export interface ClipboardEvent<T = Element> extends SyntheticEvent<T, any> {
 }
 
 export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
-  const { call, _deps, on, config, event, version } = props.plugin
+  const { call, _deps, on, version } = props.plugin
   const [_cmdIndex, setCmdIndex] = useState(-1)
   const [_cmdTemp, setCmdTemp] = useState('')
   const [isOpen, setIsOpen] = useState<boolean>(true)
@@ -58,7 +57,6 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
     handleHide: () => {},
   })
 
-  const [isVM, setIsVM] = useState(false)
   const [paste, setPaste] = useState(false)
   const [storage, setStorage] = useState<any>(null)
   const [autoCompletState, setAutoCompleteState] = useState({
@@ -85,18 +83,11 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
   // terminal inputRef
   const inputEl = useRef(null)
   const messagesEndRef = useRef(null)
-  const typeWriterIndexes = useRef([])
-  const terminalStateRef = useRef(terminalState)
 
   // terminal draggable
   const panelRef = useRef(null)
-  const terminalMenu = useRef(null)
 
   const intl = useIntl()
-
-  useEffect(() => {
-    terminalStateRef.current = terminalState
-  }, [terminalState])
 
   useEffect(() => {
     // Check if debugger is active
@@ -211,10 +202,6 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
           payload: { message: [message.value]},
         })
       },
-
-      getJournal: () => {
-        return terminalStateRef.current.journalBlocks || []
-      },
     })
   }, [])
 
@@ -266,7 +253,6 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
     }
 
     const provider = _deps.fileManager.fileProviderOf(file)
-    console.log({ provider })
 
     if (!provider) {
       // toolTip(`provider for path ${file} not found`)
@@ -275,7 +261,6 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
       return
     }
     provider.get(file, (error, content) => {
-      console.log({ content })
       if (error) {
         // toolTip(error)
         // TODO: pop up
@@ -287,26 +272,17 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
     })
   }
 
-  function loadgist(id, cb) {
-    props.plugin.call('gistHandler', 'load', id)
-    if (cb) cb()
-  }
-
   const _shell = async (script, scopedCommands, done) => {
     // default shell
     if (script.indexOf('remix:') === 0) {
       return done(null, intl.formatMessage({ id: 'terminal.text1' }))
     }
-    if (script.indexOf('remix.') === 0) {
-      // we keep the old feature. This will basically only be called when the command is querying the "remix" object.
-      // for all the other case, we use the Code Executor plugin
+    if (/^remix\.exe(cute|Current)\b/.test(script)) {
+      // these run a file, everything else is executed by the script runner
       const context = {
         remix: {
           exeCurrent: (script: any) => {
             return execute(undefined, script)
-          },
-          loadgist: (id: any) => {
-            return loadgist(id, () => {})
           },
           execute: (fileName, callback) => {
             return execute(fileName, callback)
@@ -316,18 +292,13 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
       try {
         const cmds = vm.createContext(context)
         const result = vm.runInContext(script, cmds) // eslint-disable-line
-        console.log({ result })
         return done(null, result)
       } catch (error) {
         return done(error.message)
       }
     }
     try {
-      if (script.trim().startsWith('git')) {
-        // await this.call('git', 'execute', script) code might be used in the future
-      } else {
-        await call('scriptRunnerBridge', 'execute', script)
-      }
+      await call('scriptRunnerBridge', 'execute', script)
       done()
     } catch (error) {
       done(error.message || error)
@@ -388,7 +359,7 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
         const script = autoCompletState.userInput.trim() // inputEl.current.innerText.trim()
         if (script.length) {
           cmdHistoryDispatch({ type: 'cmdHistory', payload: { script } })
-          terminalState.commands.script(wrapScript(script))
+          terminalState.commands.script(script)
         }
         setAutoCompleteState((prevState) => ({ ...prevState, userInput: '' }))
         inputEl.current.innerText = ''
@@ -484,7 +455,6 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
 
   useEffect(() => {
     if (terminalState.clearConsole){
-      typeWriterIndexes.current = []
       inputEl.current.focus()
     }
   },[terminalState.clearConsole])
@@ -725,7 +695,6 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
                               txDetails={txDetails}
                               modal={modal}
                               provider={x.provider}
-                              currency={x.currency}
                             />
                           }
                         </div>
@@ -747,7 +716,6 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
                               showTableHash={showTableHash}
                               txDetails={txDetails}
                               modal={modal}
-                              currency={x.currency}
                             />
                           ) : (
                             <RenderKnownTransactions
@@ -761,7 +729,6 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
                               txDetails={txDetails}
                               modal={modal}
                               provider={x.provider}
-                              currency={x.currency}
                             />
                           )}
                         </div>
@@ -811,41 +778,15 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
                         </div>
                       )
                     } else {
-                      // typeWriterIndexes: we don't want to rerender using typewriter when the react component updates
-                      if (x.typewriter && !typeWriterIndexes.current.includes(index)) {
-                        typeWriterIndexes.current.push(index)
-                        return (
-                          <div className={classNameBlock} data-id="block" key={index}>
-                            <span ref={(element) => {
-                              typewrite(element, msg ? msg.toString() : null, () => scrollToBottom()
-                              )
-                            }} className={x.style}>
-                            </span>
-                          </div>
-                        )
-                      } else {
-                        return (
-                          <div className={classNameBlock} data-id="block" key={i}><span className={x.style}>{msg ? msg.toString() : null}</span></div>
-                        )
-                      }
-                    }
-                  })
-                } else {
-                  // typeWriterIndexes: we don't want to rerender using typewriter when the react component updates
-                  if (x.typewriter && !typeWriterIndexes.current.includes(index)) {
-                    typeWriterIndexes.current.push(index)
-                    return (
-                      <div className={classNameBlock} data-id="block" key={index}> <span ref={(element) => {
-                        typewrite(element, x.message, () => scrollToBottom())
-                      }} className={x.style}></span></div>
-                    )
-                  } else {
-                    if (typeof x.message !== 'function') {
                       return (
-                        <div className={classNameBlock} data-id="block" key={index}> <span className={x.style}> {x.message}</span></div>
+                        <div className={classNameBlock} data-id="block" key={i}><span className={x.style}>{msg ? msg.toString() : null}</span></div>
                       )
                     }
-                  }
+                  })
+                } else if (typeof x.message !== 'function') {
+                  return (
+                    <div className={classNameBlock} data-id="block" key={index}> <span className={x.style}> {x.message}</span></div>
+                  )
                 }
               })}
                   <div ref={messagesEndRef} />
@@ -885,23 +826,6 @@ export const RemixUiTerminal = (props: RemixUiTerminalProps) => {
         {toastProvider.show && <Toaster message={intl.formatMessage({ id: 'terminal.toasterMsg2' }, { fileName: toastProvider.fileName })} />}
       </div>
     ))
-}
-
-const typewrite = (elementsRef, message, callback) => {
-  (() => {
-    let count = 0
-    const id = setInterval(() => {
-      if (!elementsRef) return
-      count++
-      elementsRef.innerText = message.substr(0, count)
-      // scroll when new line ` <br>
-      if (elementsRef.lastChild.tagName === `BR`) callback()
-      if (message.length === count) {
-        clearInterval(id)
-        callback()
-      }
-    }, 5)
-  })()
 }
 
 function isHtml (value) {

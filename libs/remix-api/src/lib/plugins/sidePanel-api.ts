@@ -6,6 +6,6 @@ export interface ISidePanelApi {
         focusChanged: (name: string) => void;
     } & StatusEvents
     methods: {
-        
+
     }
 }

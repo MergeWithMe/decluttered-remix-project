@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { gitActionsContext, pluginActionsContext } from '../../state/context'
+import { pluginActionsContext } from '../../state/context'
 import { gitPluginContext } from '../gitui'
 import { sourceControlGroup } from '../../types'
 import { SourceControGroup } from './sourcecontrol/sourcecontrolgroup'
 
 export const SourceControl = () => {
   const context = React.useContext(gitPluginContext)
-  const actions = React.useContext(gitActionsContext)
   const pluginactions = React.useContext(pluginActionsContext)
   const [show, setShow] = useState(false)
 

@@ -1,23 +1,16 @@
-import React, {useState, useEffect, useRef, useContext} from 'react' // eslint-disable-line
+import React, {useState, useEffect, useRef} from 'react' // eslint-disable-line
 import { FormattedMessage, useIntl } from 'react-intl'
 import SearchBar from './search-bar/search-bar' // eslint-disable-line
 import DebugLayout from './debug-layout/debug-layout' // eslint-disable-line
-import {TransactionDebugger as Debugger, init} from '@remix-project/remix-debug' // eslint-disable-line
+import {TransactionDebugger as Debugger} from '@remix-project/remix-debug' // eslint-disable-line
 import {DebuggerUIProps} from './idebugger-api' // eslint-disable-line
 import {Toaster} from '@remix-ui/toaster' // eslint-disable-line
 import { CustomTooltip, isValidHash } from '@remix-ui/helper'
-import { DebuggerEvent, MatomoEvent } from '@remix-api';
-import { TrackingContext } from '@remix-ide/tracking'
-/* eslint-disable-next-line */
 import './debugger-ui.css'
 import type { CompilerAbstract } from '@remix-project/remix-solidity'
 
 export const DebuggerUI = (props: DebuggerUIProps) => {
   const intl = useIntl()
-  const { trackMatomoEvent: baseTrackEvent } = useContext(TrackingContext)
-  const trackMatomoEvent = <T extends MatomoEvent = DebuggerEvent>(event: T) => {
-    baseTrackEvent?.<T>(event)
-  }
   const debuggerModule = props.debuggerAPI
   const [state, setState] = useState({
     isActive: false,
@@ -32,13 +25,11 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
     txNumber: '',
     debugging: false,
     opt: {
-      debugWithGeneratedSources: false,
-      debugWithLocalNode: false
+      debugWithGeneratedSources: false
     },
     toastMessage: '',
     validationError: '',
     txNumberIsEmpty: true,
-    isLocalNodeUsed: false,
     sourceLocationStatus: '',
     showOpcodes: false
   })
@@ -84,8 +75,10 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
     return unLoad()
   }, [])
 
-  debuggerModule.onDebugRequested((hash, web3?) => {
-    if (hash) return debug(hash, web3)
+  useEffect(() => {
+    debuggerModule.onDebugRequested((hash, web3?) => {
+      if (hash) return debug(hash, web3)
+    })
   })
 
   debuggerModule.onRemoveHighlights(async () => {
@@ -104,7 +97,6 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
 
       debuggerModule.onBreakpointAdded((fileName, row) => {
         if (state.debugger) {
-          trackMatomoEvent({ category: 'debugger', action: 'breakpoint', value: `breakpoint added`, isClick: true })
           state.debugger.breakPointManager.add({ fileName: fileName, row: row })
         }
       })
@@ -115,18 +107,6 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
     }
 
     setEditor()
-
-    const providerChanged = () => {
-      debuggerModule.onEnvChanged((provider) => {
-        setState((prevState) => {
-          const isLocalNodeUsed = !provider.startsWith('vm') && !provider.startsWith('injected')
-          trackMatomoEvent({ category: 'debugger', action: 'debugConfig', value: `isLocalNodeUsed status: ${isLocalNodeUsed}`, isClick: false })
-          return { ...prevState, isLocalNodeUsed: isLocalNodeUsed }
-        })
-      })
-    }
-
-    providerChanged()
   }, [state.debugger])
 
   useEffect(() => {
@@ -366,7 +346,6 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
     debuggerModule.call('editor', 'clearAllBreakpoints').catch((e) => {
       console.error('Failed to clear breakpoints:', e)
     })
-    trackMatomoEvent({ category: 'debugger', action: 'stopDebugging', isClick: true })
     // Emit debugging stopped event
     debuggerModule.emit('debuggingStopped')
   }
@@ -384,7 +363,6 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
       }
     })
     if (!isValidHash(txNumber)) {
-      trackMatomoEvent({ category: 'debugger', action: 'errorInStartDebugging', value: 'invalidTxHash', isClick: true })
       setState((prevState) => {
         return {
           ...prevState,
@@ -394,24 +372,15 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
       return
     }
 
-    const web3 = optWeb3 || (state.opt.debugWithLocalNode ? await debuggerModule.web3() : await debuggerModule.getDebugProvider())
-    let networkId
-    try {
-      const chainId = (await web3.getNetwork()).chainId
-      // Convert BigInt to number for analytics tracking
-      networkId = typeof chainId === 'bigint' ? Number(chainId) : chainId
-    } catch (e) {
-      console.error(e)
-    }
+    const web3 = optWeb3 || debuggerModule.web3()
     let currentReceipt
     let currentBlock
     let currentTransaction
     try {
       currentReceipt = await web3.getTransactionReceipt(txNumber)
       currentBlock = await web3.getBlock(currentReceipt.blockHash)
-      currentTransaction = await init.getTransactionForDebugging(web3, txNumber)
+      currentTransaction = await web3.getTransaction(txNumber)
     } catch (e) {
-      trackMatomoEvent({ category: 'debugger', action: 'errorInStartDebugging', value: e.message, isClick: true })
       setState((prevState) => {
         return {
           ...prevState,
@@ -427,10 +396,9 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
       offsetToLineColumnConverter: debuggerModule.offsetToLineColumnConverter,
       compilationResult: async (address) => {
         try {
-          if (!localCache[address]) localCache[address] = await debuggerModule.fetchContractAndCompile(address, currentReceipt)
+          if (!localCache[address]) localCache[address] = await debuggerModule.getCompilationResult(address, currentReceipt)
           return localCache[address]
         } catch (e) {
-          // debuggerModule.showMessage('Debugging error', 'Unable to fetch a transaction.')
           console.error(e)
         }
         return null
@@ -461,22 +429,18 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
           })
           // Activate the debugger plugin when debugging starts
           debuggerModule.call('menuicons', 'select', 'debugger').catch(err => {
-            trackMatomoEvent({ category: 'debugger', action: 'errorInStartDebugging', value: 'Failed to activate debugger', isClick: true })
             console.error('Failed to activate debugger:', err)
           })
           // Close right side panel if it's open when debugging starts
           debuggerModule.call('rightSidePanel', 'isPanelHidden').then((isHidden: boolean) => {
             if (!isHidden) {
               debuggerModule.call('rightSidePanel', 'togglePanel').catch(err => {
-                trackMatomoEvent({ category: 'debugger', action: 'errorInStartDebugging', value: 'Failed to close right side panel', isClick: true })
                 console.error('Failed to close right side panel:', err)
               })
             }
           }).catch(err => {
-            trackMatomoEvent({ category: 'debugger', action: 'errorInStartDebugging', value: 'Failed to check right side panel state', isClick: true })
             console.error('Failed to check right side panel state:', err)
           })
-          trackMatomoEvent({ category: 'debugger', action: 'startDebugging', value: networkId, isClick: true })
           // Emit debugging started event
           debuggerModule.emit('debuggingStarted', {
             txHash: txNumber,
@@ -526,7 +490,6 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
   }
 
   const handleShowOpcodesChange = (showOpcodes: boolean) => {
-    trackMatomoEvent({ category: 'debugger', action: 'debugConfig', value: `showOpcodes status: ${showOpcodes}`, isClick: false })
     setState((prevState) => {
       return { ...prevState, showOpcodes }
     })
@@ -556,7 +519,6 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
   }
 
   const handleSearch = (txHash: string) => {
-    trackMatomoEvent({ category: 'debugger', action: 'searchTxHash', value: txHash, isClick: true })
     debug(txHash)
   }
 
@@ -616,28 +578,6 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
                 {customJSX}
               </CustomTooltip>
             </div>
-            {state.isLocalNodeUsed && (
-              <div className="mb-2 debuggerConfig form-check">
-                <CustomTooltip tooltipId="debuggerGenSourceInput" tooltipText={<FormattedMessage id="debugger.forceToUseCurrentLocalNode" />} placement="right">
-                  <input
-                    className="form-check-input"
-                    id="debugWithLocalNodeInput"
-                    onChange={({ target: { checked } }) => {
-                      setState((prevState) => {
-                        return {
-                          ...prevState,
-                          opt: { ...prevState.opt, debugWithLocalNode: checked }
-                        }
-                      })
-                    }}
-                    type="checkbox"
-                  />
-                </CustomTooltip>
-                <label data-id="debugLocaNodeLabel" className="form-check-label" htmlFor="debugWithLocalNodeInput">
-                  <FormattedMessage id="debugger.debugLocaNodeLabel" />
-                </label>
-              </div>
-            )}
           </div>
 
           {/* Transaction Recorder Section */}
@@ -677,7 +617,6 @@ export const DebuggerUI = (props: DebuggerUIProps) => {
             callTree={callTreeInstance}
             debugWithGeneratedSources={state.opt.debugWithGeneratedSources}
             onDebugWithGeneratedSourcesChange={(checked) => {
-              trackMatomoEvent({ category: 'debugger', action: 'debugConfig', value: `debugWithGeneratedSources status: ${checked}`, isClick: true })
               setState((prevState) => {
                 return {
                   ...prevState,

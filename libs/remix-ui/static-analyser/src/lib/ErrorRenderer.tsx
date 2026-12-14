@@ -63,15 +63,6 @@ const ErrorRenderer = ({ message, opt, editor, name, ssaState }: ErrorRendererPr
         >
           <span className="h6 fw-bold">{opt.name}</span>
           <span>{opt.item.warning}</span>
-          {opt.item.more ? (
-            <span>
-              <a href={opt.item.more} target="_blank">
-                more
-              </a>
-            </span>
-          ) : (
-            <span> </span>
-          )}
           <div>
             <CustomTooltip placement="right" tooltipId="errorTooltip" tooltipText={`Position in ${ssaState.file}`} tooltipClasses="text-nowrap">
               <span>Pos: {opt.locationString}</span>

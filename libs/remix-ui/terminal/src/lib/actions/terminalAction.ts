@@ -70,14 +70,6 @@ export const registerCommandAction = (name: string, command, activate, dispatch:
   }
 }
 
-export const filterFnAction = (name: string, filterFn, dispatch: React.Dispatch<any>) => {
-  const data: any = {
-    filterFns: {}
-  }
-  data.filterFns[name] = filterFn
-  dispatch({ type: name, payload: { data: data } })
-}
-
 export const registerLogScriptRunnerAction = (on, commandName, commandFn, dispatch: React.Dispatch<any>) => {
   on('scriptRunnerBridge', commandName, (msg) => {
     commandFn.log.apply(commandFn, msg.data) // eslint-disable-line
@@ -128,11 +120,9 @@ export const initListeningOnNetwork = (plugins, dispatch: React.Dispatch<any>) =
     log(plugins, tx, receipt, dispatch, context)
   })
 
-  const log = async (plugins, tx, receipt, dispatch: React.Dispatch<any>, context = {
-    provider: plugins.blockchain.getProvider(), currency: plugins.blockchain.getCurrentNetworkCurrency()
-  }) => {
-    // The listener captured these before resolving the transaction on its original network.
-    const { provider, currency } = context
+  const log = async (plugins, tx, receipt, dispatch: React.Dispatch<any>, context = { provider: plugins.blockchain.getProvider() }) => {
+    // The listener captured this before resolving the transaction on its original network.
+    const { provider } = context
     const resolvedTransaction = await plugins.txListener.resolvedTransaction(tx.hash)
 
     if (resolvedTransaction) {
@@ -159,11 +149,11 @@ export const initListeningOnNetwork = (plugins, dispatch: React.Dispatch<any>) =
       }
       await plugins.eventsDecoder.parseLogs(tx, resolvedTransaction.contractName, compiledContracts, async (error, logs) => {
         if (!error) {
-          await dispatch({ type: KNOWN_TRANSACTION, payload: { message: [{ tx: tx, receipt: receipt, resolvedData: resolvedTransaction, logs: logs }], provider, currency } })
+          await dispatch({ type: KNOWN_TRANSACTION, payload: { message: [{ tx: tx, receipt: receipt, resolvedData: resolvedTransaction, logs: logs }], provider } })
         }
       })
     } else {
-      await dispatch({ type: UNKNOWN_TRANSACTION, payload: { message: [{ tx: tx, receipt: receipt }], provider, currency } })
+      await dispatch({ type: UNKNOWN_TRANSACTION, payload: { message: [{ tx: tx, receipt: receipt }], provider } })
     }
   }
 

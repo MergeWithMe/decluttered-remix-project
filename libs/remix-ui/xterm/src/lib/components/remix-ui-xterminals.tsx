@@ -3,11 +3,14 @@ import { ElectronPlugin } from '@remixproject/engine-electron'
 import RemixUiXterm from './remix-ui-xterm'
 import '../css/index.css'
 import { Button, ButtonGroup, Dropdown, Tab, Tabs } from 'react-bootstrap'
-import { CustomTooltip } from '@remix-ui/helper'
+import { CustomTooltip, scaleTextSize } from '@remix-ui/helper'
 import { RemixUiTerminal, TerminalContext } from '@remix-ui/terminal'
 import { FormattedMessage } from 'react-intl'
 import { xtermState } from '../types'
 import { createTerminal } from '@remix-ui/xterm'
+
+const TERMINAL_FONT_SIZE = 12
+
 export interface RemixUiXterminalsProps {
   plugin: ElectronPlugin
   onReady: (api: any) => void
@@ -19,6 +22,7 @@ export const RemixUiXterminals = (props: RemixUiXterminalsProps) => {
   //const [workingDir, setWorkingDir] = useState<string>('')
 
   const [theme, setTheme] = useState<any>(themeCollection[0])
+  const [fontSize, setFontSize] = useState(() => scaleTextSize(TERMINAL_FONT_SIZE))
 
   const { plugin } = props
 
@@ -58,6 +62,8 @@ export const RemixUiXterminals = (props: RemixUiXterminalsProps) => {
       plugin.on('theme', 'themeChanged', async (theme) => {
         handleThemeChange(theme)
       })
+
+      plugin.on('settings', 'textSizeChanged', () => setFontSize(scaleTextSize(TERMINAL_FONT_SIZE)))
 
       plugin.on('layout', 'resize', async (height: number) => {
         setTerminals(prevState => {
@@ -149,6 +155,7 @@ export const RemixUiXterminals = (props: RemixUiXterminalsProps) => {
                   theme={theme}
                   setTerminalRef={setTerminalRef}
                   timeStamp={xtermState.timeStamp}
+                  fontSize={fontSize}
                   send={send}
                   resize={resize}
                   pid={xtermState.pid}

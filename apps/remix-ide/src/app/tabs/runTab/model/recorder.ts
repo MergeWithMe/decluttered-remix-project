@@ -3,7 +3,6 @@ import { bytesToHex } from '@ethereumjs/util'
 import { hash } from '@remix-project/remix-lib'
 import { Plugin } from '@remixproject/engine'
 import * as packageJson from '../../../../.././../../package.json'
-import { trackMatomoEvent } from '@remix-api'
 const EventManager = remixLib.EventManager
 const format = remixLib.execution.txFormat
 const txHelper = remixLib.execution.txHelper
@@ -329,9 +328,7 @@ export class Recorder extends Plugin {
   }
 
   runScenario (liveMode, json) {
-    trackMatomoEvent(this, { category: 'run', action: 'recorder', name: 'start', isClick: true })
     if (!json) {
-      trackMatomoEvent(this, { category: 'run', action: 'recorder', name: 'wrong-json', isClick: false })
       throw new Error('a json content must be provided')
     }
     if (typeof json === 'string') {

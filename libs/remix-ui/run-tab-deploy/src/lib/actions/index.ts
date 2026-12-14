@@ -1,6 +1,5 @@
 import React from "react"
 import { Actions, CompilationRawResult, OZDeployMode, VisitedContract, NetworkDeploymentFile } from "../types"
-import { trackMatomoEvent, deployFailureReason } from "@remix-api"
 import { CompilerAbstract } from "@remix-project/remix-solidity"
 import type { ContractData, SolcBuildFile, FuncABI } from "@remix-project/core-plugin"
 import { execution } from '@remix-project/remix-lib'
@@ -16,8 +15,6 @@ import { UpgradeableContract } from '../../../../../../node_modules/@openzeppeli
 export async function broadcastCompilationResult (compilerName: string, compileRawResult: CompilationRawResult, plugin: DeployPlugin, dispatch: React.Dispatch<Actions>) {
   const { file, source, languageVersion, data, input } = compileRawResult
   dispatch({ type: 'REMOVE_CONTRACT_FILE', payload: file })
-  await trackMatomoEvent(plugin, { category: 'udapp', action: 'broadcastCompilationResult', name: compilerName, isClick: false })
-
   const compiler = new CompilerAbstract(languageVersion, data, source, input)
   await plugin.call('compilerArtefacts', 'saveCompilerAbstract', file, compiler)
 
@@ -103,7 +100,7 @@ export function getContractData (contractName: string, compiler: CompilerAbstrac
   }
 }
 
-export async function deployContract(selectedContract: ContractData, args: string, deployMode: OZDeployMode, isVerifyChecked: boolean, plugin: DeployPlugin, intl: IntlShape, dispatch: React.Dispatch<Actions>) {
+export async function deployContract(selectedContract: ContractData, args: string, deployMode: OZDeployMode, plugin: DeployPlugin, intl: IntlShape, dispatch: React.Dispatch<Actions>) {
   const isProxyDeployment = deployMode.deployWithProxy
   const isContractUpgrade = deployMode.upgradeWithProxy
 
@@ -115,8 +112,6 @@ export async function deployContract(selectedContract: ContractData, args: strin
       cancelLabel: intl.formatMessage({ id: 'udapp.cancel' })
     })
   } else {
-    // if (selectedContract.name !== currentContract && selectedContract.name === 'ERC1967Proxy') selectedContract.name = currentContract
-
     if (isProxyDeployment) {
       plugin.call('notification', 'modal', {
         id: 'confirmProxyDeployment',
@@ -125,7 +120,7 @@ export async function deployContract(selectedContract: ContractData, args: strin
         okLabel: intl.formatMessage({ id: 'udapp.proceed' }),
         okFn: async () => {
           try {
-            const contract = await createInstance(selectedContract, args, deployMode, false, plugin)
+            const contract = await createInstance(selectedContract, args, deployMode, plugin)
             const initABI = contract.selectedContract.abi.find(abi => abi.name === 'initialize')
 
             await plugin.call('openzeppelin-proxy', 'executeUUPSProxy', contract.address, deployMode.deployArgs, initABI, contract.selectedContract)
@@ -182,11 +177,7 @@ export async function deployContract(selectedContract: ContractData, args: strin
       }
     } else {
       try {
-        await createInstance(selectedContract, args, deployMode, isVerifyChecked, plugin)
-        if (!isVerifyChecked) {
-          const networkStatus = await plugin.call('udappEnv', 'getNetwork')
-          await trackMatomoEvent(plugin, { category: 'udapp', action: 'DeployOnly', name: networkStatus.name || 'unknown', isClick: false })
-        }
+        await createInstance(selectedContract, args, deployMode, plugin)
       } catch (error) {
         plugin.call('terminal', 'logHtml', logBuilder(error.message))
       }
@@ -194,7 +185,7 @@ export async function deployContract(selectedContract: ContractData, args: strin
   }
 }
 
-async function createInstance(selectedContract: ContractData, args: string | any[], deployMode: OZDeployMode, isVerifyChecked: boolean, plugin: DeployPlugin) {
+async function createInstance(selectedContract: ContractData, args: string | any[], deployMode: OZDeployMode, plugin: DeployPlugin) {
   const contractMetadata = await plugin.call('compilerMetadata', 'deployMetadataOf', selectedContract.name, selectedContract.contract.file)
   const compilerContracts = await plugin.call('compilerArtefacts', 'getLastCompilationResult')
   const currentParams = !deployMode.deployWithProxy && !deployMode.upgradeWithProxy ? args : ''
@@ -202,7 +193,7 @@ async function createInstance(selectedContract: ContractData, args: string | any
   try {
     overSize = await selectedContract.isOverSizeLimit(currentParams as string)
   } catch (error) {
-    // return statusCb(`creation of ${selectedContract.name} errored: ${error.message ? error.message : error}`)
+    console.error(`Could not check the size of ${selectedContract.name}`, error)
   }
   if (overSize && (overSize.overSizeEip170 || overSize.overSizeEip3860)) {
     const forceSend = await new Promise<boolean>((resolve) => {
@@ -224,79 +215,14 @@ async function createInstance(selectedContract: ContractData, args: string | any
   const data = await plugin.call('compilerArtefacts', 'getCompilerAbstract', selectedContract.contract.file)
   await plugin.call('compilerArtefacts', 'addResolvedContract', result.address, data)
 
-  try {
-    // lets other plugins (Pre-deploy Checks) record which file and contract were deployed where
-    const network = await plugin.call('udappEnv', 'getNetwork')
-    const txResult = result.txResult || {}
-    plugin.emit('contractDeployed', {
-      filePath: selectedContract.contract.file,
-      contractName: selectedContract.name,
-      address: result.address,
-      txHash: txResult.transactionHash || txResult.receipt?.transactionHash,
-      chainId: network?.chainId && network.chainId !== '-' ? network.chainId.toString() : undefined,
-      network: network?.name,
-      verify: isVerifyChecked
-    })
-  } catch (e) {
-    console.error('Could not announce the deployment', e)
-  }
-
-  if (isVerifyChecked) {
-    const networkStatus = await plugin.call('udappEnv', 'getNetwork')
-    await trackMatomoEvent(plugin, { category: 'udapp', action: 'DeployAndPublish', name: networkStatus.name || 'unknown', isClick: false })
-
-    try {
-      const status = await plugin.call('blockchain', 'detectNetwork')
-      const currentChainId = parseInt(status.id)
-
-      const verificationData = {
-        chainId: currentChainId.toString(),
-        address: result.address,
-        contractName: selectedContract.name,
-        filePath: selectedContract.contract.file,
-        // the verifier ABI-encodes the arguments, so it needs them as a list, not the typed-in string
-        args: typeof args === 'string' ? (args.trim() ? execution.txFormat.parseFunctionParams(args) : []) : args
-      }
-
-      setTimeout(async () => {
-        await plugin.call('contract-verification', 'verifyOnDeploy', verificationData)
-      }, 1500)
-
-    } catch (e) {
-      console.error('Verification setup failed: ', e)
-      // const errorMsg = `Verification setup failed: ${e.message}`
-      // const errorLog = logBuilder(errorMsg)
-      // terminalLogger(plugin, errorLog)
-    }
-  }
   return result
 }
 
 async function deployOnBlockchain (selectedContract: ContractData, args: string | any[], contractMetadata: any, compilerContracts: any, plugin: DeployPlugin) {
-  const networkStatus = await plugin.call('udappEnv', 'getNetwork')
-  await trackMatomoEvent(plugin, { category: 'udapp', action: 'DeployContractTo', name: networkStatus.name || 'unknown', isClick: false })
-  try {
-    if (!contractMetadata || (contractMetadata && contractMetadata.autoDeployLib)) {
-      return await plugin.call('blockchain', 'deployContractAndLibraries', selectedContract, args, contractMetadata, compilerContracts)
-    }
-    if (Object.keys(selectedContract.bytecodeLinkReferences).length) {
-      // statusCb(`linking ${JSON.stringify(selectedContract.bytecodeLinkReferences, null, '\t')} using ${JSON.stringify(contractMetadata.linkReferences, null, '\t')}`)
-    }
-    return await plugin.call('blockchain', 'deployContractWithLibrary', selectedContract, args, contractMetadata, compilerContracts)
-  } catch (error) {
-    // DeployContractTo above is an attempt; this says why an attempt did not
-    // end in a deploy. The reason is a fixed label (never the error text, which
-    // can hold addresses or argument values), the value is the chain id.
-    const chainId = parseInt(String(networkStatus?.chainId), 10)
-    await trackMatomoEvent(plugin, {
-      category: 'udapp',
-      action: 'deployFailed',
-      name: deployFailureReason(error),
-      ...(Number.isFinite(chainId) ? { value: chainId } : {}),
-      isClick: false
-    })
-    throw error
+  if (!contractMetadata || contractMetadata.autoDeployLib) {
+    return await plugin.call('blockchain', 'deployContractAndLibraries', selectedContract, args, contractMetadata, compilerContracts)
   }
+  return await plugin.call('blockchain', 'deployContractWithLibrary', selectedContract, args, contractMetadata, compilerContracts)
 }
 
 function showUpgradeModal(selectedContract: ContractData, args: string, deployMode: OZDeployMode, plugin: DeployPlugin, intl: IntlShape, dispatch: React.Dispatch<Actions>) {
@@ -307,7 +233,7 @@ function showUpgradeModal(selectedContract: ContractData, args: string, deployMo
     okLabel: intl.formatMessage({ id: 'udapp.proceed' }),
     okFn: async () => {
       try {
-        const contract = await createInstance(selectedContract, args, deployMode, false, plugin)
+        const contract = await createInstance(selectedContract, args, deployMode, plugin)
         await plugin.call('openzeppelin-proxy', 'executeUUPSContractUpgrade', deployMode.deployArgs, contract.address, contract.selectedContract)
       } catch (error) {
         plugin.call('terminal', 'logHtml', logBuilder(error.message))
@@ -386,13 +312,7 @@ export async function isValidContractUpgrade (plugin: DeployPlugin, proxyAddress
 }
 
 export async function addContractFile (filePath: string, plugin: DeployPlugin, dispatch: React.Dispatch<Actions>) {
-  if (filePath && filePath.endsWith('.sol')) {
-    const contract: string = await plugin.call('fileManager', 'readFile', filePath)
-
-    if (contract) {
-      dispatch({ type: 'ADD_CONTRACT_FILE', payload: filePath })
-    }
-  } else if (filePath && filePath.endsWith('.yul')) {
+  if (filePath && (filePath.endsWith('.sol') || filePath.endsWith('.yul'))) {
     const contract: string = await plugin.call('fileManager', 'readFile', filePath)
 
     if (contract) {
@@ -400,3 +320,4 @@ export async function addContractFile (filePath: string, plugin: DeployPlugin, d
     }
   }
 }
+

@@ -7,7 +7,9 @@ const fs = require('fs')
 const TerserPlugin = require('terser-webpack-plugin')
 const CssMinimizerPlugin = require('css-minimizer-webpack-plugin')
 const path = require('path')
-const { BundleAnalyzerPlugin } = require('webpack-bundle-analyzer');
+const { BundleAnalyzerPlugin } = require('webpack-bundle-analyzer')
+const { BundledPackagesPlugin } = require('./webpack/bundled-packages')
+const { VENDOR, COMPILER_MANIFEST, readJson, listArtifacts, isOnDisk } = require('../../scripts/fetch-vendor')
 
 const versionData = {
   version: version,
@@ -21,51 +23,10 @@ const minifierParallel = (() => {
   return process.env.CI ? 2 : true
 })()
 
-// Emit the soljson.js compiler into the output without touching source files
-class EmitSoljsonPlugin {
-  apply(compiler) {
-    compiler.hooks.thisCompilation.tap('EmitSoljsonPlugin', (compilation) => {
-      const { sources, Compilation } = compiler.webpack
-      const RawSource = sources && sources.RawSource
-      compilation.hooks.processAssets.tapPromise(
-        { name: 'EmitSoljsonPlugin', stage: Compilation.PROCESS_ASSETS_STAGE_ADDITIONAL },
-        async () => {
-          const assetName = 'assets/js/soljson.js'
-          // Check if asset already exists to avoid conflicts
-          if (compilation.getAsset(assetName)) {
-            return
-          }
-          try {
-            const defaultVersion = require('../../package.json').defaultVersion
-            const url = `https://binaries.soliditylang.org/bin/${defaultVersion}`
-            const data = await new Promise((resolve, reject) => {
-              const https = require('https')
-              const request = https
-                .get(url, (res) => {
-                  if (res.statusCode !== 200) {
-                    reject(new Error(`Failed to download soljson.js (${res.statusCode})`))
-                    return
-                  }
-                  const chunks = []
-                  res.on('data', (c) => chunks.push(c))
-                  res.on('end', () => resolve(Buffer.concat(chunks)))
-                })
-                .on('error', reject)
-              request.setTimeout(15000, () => {
-                request.destroy(new Error(`Timed out downloading soljson.js from ${url}`))
-              })
-            })
-            if (RawSource) {
-              // Match previous public path: assets/js/soljson.js
-              compilation.emitAsset(assetName, new RawSource(data))
-            }
-          } catch (e) {
-            console.warn('EmitSoljsonPlugin: skipping emit due to error:', e.message)
-          }
-        }
-      )
-    })
-  }
+// The compilers and Solidity packages are vendored, never downloaded: a build without them must fail.
+const missingArtifacts = listArtifacts().filter((artifact) => !isOnDisk(artifact))
+if (missingArtifacts.length) {
+  throw new Error(`Missing or damaged in vendor: ${missingArtifacts.map(({ file }) => file).join(', ')}. Run "yarn vendor:fetch" once.`)
 }
 
 // Emit version.json as part of the build instead of writing to source
@@ -81,24 +42,14 @@ class EmitVersionJsonPlugin {
   }
 }
 
-// No-op external writes; emit soljson during compilation instead
-
 const project = fs.readFileSync(__dirname + '/project.json', 'utf8')
 
 const implicitDependencies = JSON.parse(project).implicitDependencies
 
-const copyPatterns = implicitDependencies.map((dep) => {
-  try {
-    fs.statSync(__dirname + `/../../dist/apps/${dep}`).isDirectory()
-    return { from: __dirname + `/../../dist/apps/${dep}`, to: `plugins/${dep}` }
-  }
-  catch (e) {
-    console.log('error', e)
-    return false
-  }
-})
-
-console.log('Copying plugins... ', copyPatterns)
+const pluginPatterns = implicitDependencies.map((dep) => ({
+  from: path.join(__dirname, `/../../dist/apps/${dep}`),
+  to: `plugins/${dep}`
+}))
 
 // Nx plugins for webpack.
 module.exports = composePlugins(withNx(), withReact(), (config) => {
@@ -115,7 +66,7 @@ module.exports = composePlugins(withNx(), withReact(), (config) => {
     https: require.resolve('https-browserify'),
     constants: require.resolve('constants-browserify'),
     os: require.resolve('os-browserify/browser'),
-    timers: false, // require.resolve("timers-browserify"),
+    timers: false,
     zlib: require.resolve('browserify-zlib'),
     'assert/strict': require.resolve('assert/'),
     async_hooks: false,
@@ -137,28 +88,11 @@ module.exports = composePlugins(withNx(), withReact(), (config) => {
     solc: 'solc',
     // Do not bundle Monaco: it's copied as static assets and loaded by @monaco-editor/react
     'monaco-editor': 'monaco'
-    // NOTE: @langchain packages (@langchain/aws, /ollama, /openrouter, /core,
-    // /langgraph) MUST be bundled, not externalized
   }
-
-  // uncomment this to enable react profiling
-  /*
-  config.resolve.alias = {
-    ...config.resolve.alias,
-    'react-dom$': 'react-dom/profiling',
-  }
-  */
-
-  // use the web build instead of the node.js build
-  // we do like that because using "config.resolve.alias" doesn't work
-  let  pkgVerkle = fs.readFileSync(path.resolve(__dirname, '../../node_modules/rust-verkle-wasm/package.json'), 'utf8')
-  pkgVerkle = pkgVerkle.replace('"main": "./nodejs/rust_verkle_wasm.js",', '"main": "./web/rust_verkle_wasm.js",')
-  fs.writeFileSync(path.resolve(__dirname, '../../node_modules/rust-verkle-wasm/package.json'), pkgVerkle)
 
   // Prefer browser/Esm entry points where available
   config.resolve.mainFields = ['browser', 'module', 'main']
 
-  // Honor the `browser` field remaps in package.json (object form) for the AWS SDK
   config.resolve.aliasFields = ['browser']
 
   config.resolve.alias = {
@@ -167,11 +101,9 @@ module.exports = composePlugins(withNx(), withReact(), (config) => {
     ws: false,
     express: false,
     'express-ws': false,
+    // would connect web3 scripts to hosted nodes
     'web3-rpc-providers': false,
     'async-limiter': false,
-    '@so-ric/colorspace': false,
-    // 'rust-verkle-wasm$': path.resolve(__dirname, '../../node_modules/rust-verkle-wasm/web/run_verkle_wasm.js')
-    // Explicitly alias os to os-browserify for DeepAgent
     'os': path.resolve(__dirname, '../../node_modules/os-browserify/browser.js')
   }
 
@@ -195,12 +127,13 @@ module.exports = composePlugins(withNx(), withReact(), (config) => {
           from: '../../node_modules/monaco-editor/min/vs',
           to: 'assets/js/monaco-editor/min/vs'
         },
-        ...copyPatterns
-      ].filter(Boolean)
+        ...readJson(COMPILER_MANIFEST).builds.map((build) => ({ from: path.join(VENDOR, 'solc', build.path), to: 'assets/js/soljson/[name][ext]', info: { minimized: true } })),
+        { from: COMPILER_MANIFEST, to: 'assets/js/soljson/list.json' },
+        ...pluginPatterns
+      ]
     }),
-    new EmitSoljsonPlugin(),
+    new BundledPackagesPlugin(),
     new EmitVersionJsonPlugin(),
-    new CopyFileAfterBuild(),
     new webpack.ProvidePlugin({
       Buffer: ['buffer', 'Buffer'],
       url: ['url', 'URL'],
@@ -221,72 +154,16 @@ module.exports = composePlugins(withNx(), withReact(), (config) => {
     )
   }
 
-  // set the define plugin to load the WALLET_CONNECT_PROJECT_ID
   config.plugins.push(
     new webpack.DefinePlugin({
-      WALLET_CONNECT_PROJECT_ID: JSON.stringify(process.env.WALLET_CONNECT_PROJECT_ID),
-      'process.env.NX_ENDPOINTS_URL': JSON.stringify(process.env.NX_ENDPOINTS_URL),
       'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development'),
       'process.version': JSON.stringify('v18.0.0'),
       'process.versions': JSON.stringify({ node: '18.0.0' })
     })
   )
 
-  // Ignore node: prefix imports and provide fallbacks
-  config.plugins.push(
-    new webpack.NormalModuleReplacementPlugin(/^node:/, (resource) => {
-      const module = resource.request.replace(/^node:/, '')
-
-      // Map node: prefixed modules to their polyfills or empty modules
-      const replacements = {
-        'fs': 'fs-mock',
-        'fs/promises': 'fs-mock',
-        'child_process': 'child-process-mock',
-        'worker_threads': 'worker-threads-mock',
-        'perf_hooks': 'perf-hooks-mock',
-        'async_hooks': 'async-hooks-mock',
-        'path': 'path-browserify',
-        'os': 'os-browserify/browser',
-        'crypto': 'crypto-browserify',
-        'stream': 'stream-browserify',
-        'util': 'util/',
-        'buffer': 'buffer/',
-      }
-
-      if (replacements[module] === 'fs-mock') {
-        // Use the fs-shim.js file which provides readFile via fetch for WASM loading
-        resource.request = path.resolve(__dirname, 'src/fs-shim.js')
-      } else if (replacements[module] === 'child-process-mock') {
-        resource.request = 'data:text/javascript,' + encodeURIComponent(`
-          export const spawn = () => { throw new Error('child_process not available in browser'); };
-          export const fork = () => { throw new Error('child_process not available in browser'); };
-          export const exec = () => { throw new Error('child_process not available in browser'); };
-          export default { spawn, fork, exec };
-        `)
-      } else if (replacements[module] === 'worker-threads-mock') {
-        resource.request = 'data:text/javascript,' + encodeURIComponent(`
-          export const Worker = class {};
-          export default { Worker };
-        `)
-      } else if (replacements[module] === 'perf-hooks-mock') {
-        resource.request = 'data:text/javascript,' + encodeURIComponent(`
-          export const performance = { now: () => Date.now() };
-          export default { performance };
-        `)
-      } else if (replacements[module] === 'async-hooks-mock') {
-        resource.request = 'data:text/javascript,' + encodeURIComponent(`
-          export class AsyncLocalStorage { constructor() {} run(store, callback, ...args) { return callback(...args); } getStore() { return undefined; } }
-          export const executionAsyncId = () => 0;
-          export const executionAsyncResource = () => ({});
-          export default { AsyncLocalStorage, executionAsyncId, executionAsyncResource };
-        `)
-      } else if (replacements[module]) {
-        resource.request = replacements[module]
-      } else {
-        resource.request = module
-      }
-    })
-  )
+  // prettier-plugin-solidity reads its WASM parser with node:fs, the shim fetches it from the app itself
+  config.plugins.push(new webpack.NormalModuleReplacementPlugin(/^node:fs\/promises$/, path.resolve(__dirname, 'src/fs-shim.js')))
 
   // source-map loader
   config.module.rules.push({
@@ -333,27 +210,12 @@ module.exports = composePlugins(withNx(), withReact(), (config) => {
     // config.cache = false
   }
 
-  // Allow ngrok and other tunneling services
+  // loopback only, see scripts/serve-local.js for the standalone server
   config.devServer = {
     ...config.devServer,
-    allowedHosts: 'all'
+    host: '127.0.0.1',
+    allowedHosts: ['localhost', '127.0.0.1']
   }
 
   return config;
 });
-
-class CopyFileAfterBuild {
-  apply(compiler) {
-    const onEnd = async () => {
-      try {
-        console.log('running CopyFileAfterBuild')
-        // This copy the raw-loader files used by the etherscan plugin to the remix-ide root folder.
-        // This is needed because by default the etherscan resources are served from the /plugins/etherscan/ folder,
-        // but the raw-loader try to access the resources from the root folder.
-      } catch (e) {
-        console.error('running CopyFileAfterBuild failed with error: ' + e.message)
-      }
-    }
-    compiler.hooks.afterEmit.tapPromise('FileManagerPlugin', onEnd)
-  }
-}

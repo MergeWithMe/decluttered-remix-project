@@ -1,5 +1,5 @@
-import React, {Dispatch, SetStateAction, useEffect, useState, useRef} from 'react'
-import {DocViewer} from './docviewer'
+import React, { Dispatch, SetStateAction, useEffect, useState, useRef } from 'react'
+import { DocViewer } from './docviewer'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -9,6 +9,11 @@ import './markdown.css'
 
 const client = new DocViewer()
 
+/** Takes over the text size of the IDE around this frame */
+const applyTextSize = () => {
+  document.documentElement.style.fontSize = window.parent.document.documentElement.style.fontSize
+}
+
 export default function App() {
   const isInit = useRef(false)
   const [contents, setContents] = useState('')
@@ -16,12 +21,14 @@ export default function App() {
   const [btnColor, setBtnColor] = useState<string>('')
 
   useEffect(() => {
+    applyTextSize()
     client.eventEmitter.on('contentsReady', (fileContents: string) => {
       setContents(fileContents)
       if (isInit.current) return
       client.call('theme', 'currentTheme' as any).then((t: any) => setTheme(t?.name || ''))
       client.on('theme', 'themeChanged' as any, (t: any) => setTheme(t?.name || ''))
-      isInit.current = true      
+      client.on('settings' as any, 'textSizeChanged' as any, applyTextSize)
+      isInit.current = true
     })
   }, [])
 
@@ -91,31 +98,31 @@ function RemixMarkdownViewer(theme: string, markDownContent: string, btnColor: s
           </div>
         )
       },
-      p: ({node, ...props}) => <p className="ai-paragraph" {...props} />,
-      h1: ({node, ...props}) => <h1 className="ai-heading ai-h1 mb-1" {...props} />,
-      h2: ({node, ...props}) => <h2 className="ai-heading ai-h2 mb-1" {...props} />,
-      h3: ({node, ...props}) => <h3 className="ai-heading ai-h3 mb-1" {...props} />,
-      h4: ({node, ...props}) => <h4 className="ai-heading ai-h4 mb-1" {...props} />,
-      h5: ({node, ...props}) => <h5 className="ai-heading ai-h5 mb-1" {...props} />,
-      h6: ({node, ...props}) => <h6 className="ai-heading ai-h6 mb-1" {...props} />,
-      ul: ({node, ...props}) => <ul className="ai-list ai-list-unordered" {...props} />,
-      ol: ({node, ...props}) => <ol className="ai-list ai-list-ordered" {...props} />,
-      li: ({node, ordered, ...props}) => <li className="ai-list-item" {...props} />,
-      a: ({node, ...props}) => <a className="ai-link" target="_blank" rel="noopener noreferrer" {...props} />,
-      blockquote: ({node, ...props}) => <blockquote className="ai-blockquote" {...props} />,
-      table: ({node, ...props}) => (
+      p: ({ node, ...props }) => <p className="ai-paragraph" {...props} />,
+      h1: ({ node, ...props }) => <h1 className="ai-heading ai-h1 mb-1" {...props} />,
+      h2: ({ node, ...props }) => <h2 className="ai-heading ai-h2 mb-1" {...props} />,
+      h3: ({ node, ...props }) => <h3 className="ai-heading ai-h3 mb-1" {...props} />,
+      h4: ({ node, ...props }) => <h4 className="ai-heading ai-h4 mb-1" {...props} />,
+      h5: ({ node, ...props }) => <h5 className="ai-heading ai-h5 mb-1" {...props} />,
+      h6: ({ node, ...props }) => <h6 className="ai-heading ai-h6 mb-1" {...props} />,
+      ul: ({ node, ...props }) => <ul className="ai-list ai-list-unordered" {...props} />,
+      ol: ({ node, ...props }) => <ol className="ai-list ai-list-ordered" {...props} />,
+      li: ({ node, ordered, ...props }) => <li className="ai-list-item" {...props} />,
+      a: ({ node, ...props }) => <a className="ai-link" target="_blank" rel="noopener noreferrer" {...props} />,
+      blockquote: ({ node, ...props }) => <blockquote className="ai-blockquote" {...props} />,
+      table: ({ node, ...props }) => (
         <div className="ai-table-wrapper">
           <table className="ai-table" {...props} />
         </div>
       ),
-      thead: ({node, ...props}) => <thead className="ai-table-head" {...props} />,
-      tbody: ({node, ...props}) => <tbody className="ai-table-body" {...props} />,
-      tr: ({node, ...props}) => <tr className="ai-table-row" {...props} />,
-      th: ({node, ...props}) => <th className="ai-table-header-cell" {...props} />,
-      td: ({node, ...props}) => <td className="ai-table-cell" {...props} />,
-      hr: ({node, ...props}) => <hr className="ai-divider" {...props} />,
-      strong: ({node, ...props}) => <strong className="ai-strong" {...props} />,
-      em: ({node, ...props}) => <em className="ai-emphasis" {...props} />
+      thead: ({ node, ...props }) => <thead className="ai-table-head" {...props} />,
+      tbody: ({ node, ...props }) => <tbody className="ai-table-body" {...props} />,
+      tr: ({ node, ...props }) => <tr className="ai-table-row" {...props} />,
+      th: ({ node, ...props }) => <th className="ai-table-header-cell" {...props} />,
+      td: ({ node, ...props }) => <td className="ai-table-cell" {...props} />,
+      hr: ({ node, ...props }) => <hr className="ai-divider" {...props} />,
+      strong: ({ node, ...props }) => <strong className="ai-strong" {...props} />,
+      em: ({ node, ...props }) => <em className="ai-emphasis" {...props} />
     }}
   >
     {markDownContent}

@@ -1,6 +1,5 @@
 'use strict'
-import { CompilerAbstract } from '@remix-project/remix-solidity'
-import { DependencyResolvingCompiler } from '../../../lib/dependency-resolving-compiler'
+import { Compiler, CompilerAbstract } from '@remix-project/remix-solidity'
 
 import { CompilationResult, CompilationSource } from '@remix-project/remix-solidity'
 import { CodeParser } from "../code-parser";
@@ -35,7 +34,7 @@ type errorMarker = {
 }
 export default class CodeParserCompiler {
   plugin: CodeParser
-  compiler: DependencyResolvingCompiler // used to compile the current file separately from the main compiler
+  compiler: Compiler // used to compile the current file separately from the main compiler
   onAstFinished: (success: any, data: CompilationResult, source: CompilationSourceCode, input: any, version: any) => Promise<void>;
   errorState: boolean;
   gastEstimateTimeOut: any
@@ -119,14 +118,7 @@ export default class CodeParserCompiler {
       this.plugin.emit('astFinished')
     }
 
-    this.compiler = new DependencyResolvingCompiler(
-      this.plugin,
-      (url, cb) => {
-        cb(`${url} not found.`)
-      },
-      null, // importResolverFactory - not used by DependencyResolvingCompiler
-      false // debug - set to false for code-parser to reduce noise
-    )
+    this.compiler = new Compiler((url, cb) => this.plugin.call('contentImport', 'resolveAndSave', url).then((result) => cb(null, result)).catch((error) => cb(error.message)))
     this.compiler.event.register('compilationFinished', this.onAstFinished)
   }
 

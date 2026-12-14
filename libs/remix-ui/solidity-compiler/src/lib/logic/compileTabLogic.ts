@@ -6,30 +6,18 @@ import { configFileContent } from '../compilerConfiguration'
 export class CompileTabLogic {
   public compiler: Compiler
   public api: ICompilerApi
-  public contentImport
   public optimize
   public runs
   public evmVersion: string
   public language: string
-  public compilerImport
   public event
   public evmVersions: Array<string>
   public useFileConfiguration: boolean
-  private debug: boolean = false
 
-  constructor (api: ICompilerApi, debug?: boolean, createCompiler?: (api: ICompilerApi, debug?: boolean) => any) {
+  constructor (api: ICompilerApi) {
     this.api = api
-    // Enable debug logging if explicitly set, or if localStorage flag is set
-    this.debug = debug !== undefined ? debug : (localStorage.getItem('remix-debug-resolver') === 'true')
-
     this.event = new EventEmitter()
-
-    // Create compiler (injectable). Default to legacy Compiler if none provided.
-    if (createCompiler) {
-      this.compiler = createCompiler(this.api, this.debug)
-    } else {
-      this.compiler = new Compiler((url, cb) => api.resolveContentAndSave(url).then((result) => cb(null, result)).catch((error) => cb(error.message)))
-    }
+    this.compiler = new Compiler((url, cb) => api.resolveContentAndSave(url).then((result) => cb(null, result)).catch((error) => cb(error.message)))
     this.evmVersions = ['default', 'osaka', 'prague', 'cancun', 'shanghai', 'paris', 'london', 'berlin', 'istanbul', 'petersburg', 'constantinople', 'byzantium', 'spuriousDragon', 'tangerineWhistle', 'homestead']
   }
 
@@ -103,9 +91,8 @@ export class CompileTabLogic {
 
   async setCompilerMappings () {
     if (await this.api.fileExists('remappings.txt')) {
-      this.api.readFile('remappings.txt').then(remappings => {
-        this.compiler.set('remappings', remappings.split('\n').filter(Boolean))
-      })
+      const remappings = await this.api.readFile('remappings.txt')
+      this.compiler.set('remappings', remappings.split('\n').filter(Boolean))
     } else this.compiler.set('remappings', [])
   }
 
@@ -200,25 +187,16 @@ export class CompileTabLogic {
       this.api.saveCurrentFile()
       if (this.api.getFileManagerMode() === 'localhost' || this.api.isDesktop()) {
         if (externalCompType === 'hardhat') {
-          if (window._matomoManagerInstance) {
-            window._matomoManagerInstance.trackEvent('compiler', 'runCompile', 'compileWithHardhat')
-          }
           this.api.compileWithHardhat().then((result) => {
           }).catch((error) => {
             this.api.logToTerminal({ type: 'error', value: error })
           })
         } else if (externalCompType === 'truffle') {
-          if (window._matomoManagerInstance) {
-            window._matomoManagerInstance.trackEvent('compiler', 'runCompile', 'compileWithTruffle')
-          }
           this.api.compileWithTruffle().then((result) => {
           }).catch((error) => {
             this.api.logToTerminal({ type: 'error', value: error })
           })
         } else if (externalCompType === 'foundry') {
-          if (window._matomoManagerInstance) {
-            window._matomoManagerInstance.trackEvent('compiler', 'runCompile', 'compileWithFoundry')
-          }
           this.api.compileWithFoundry().then((result) => {
           }).catch((error) => {
             this.api.logToTerminal({ type: 'error', value: error })

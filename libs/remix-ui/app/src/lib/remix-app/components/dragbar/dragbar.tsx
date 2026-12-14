@@ -16,6 +16,8 @@ interface IRemixDragBarUi {
   coeff?: number
   /** Fixed width for enhanceTrigger, used instead of coeff */
   enhanceWidth?: number
+  /** With coeff, enhanceTrigger makes the panel at least this wide */
+  enhanceMinWidth: number
 }
 
 // How far below its minimum width the left panel must be dragged to close
@@ -27,6 +29,7 @@ const DragBar = (props: IRemixDragBarUi) => {
   const [dragState, setDragState] = useState<boolean>(false)
   const [dragBarPosX, setDragBarPosX] = useState<number>(0)
   const restoreWidthRef = useRef<number>(props.minWidth)
+  const minWidthRef = useRef<number>(props.minWidth)
   const initialMeasurementRef = useRef<boolean>(false)
   const panelStartEdgeRef = useRef<number>(0)
   const panelEndEdgeRef = useRef<number>(0)
@@ -126,16 +129,16 @@ const DragBar = (props: IRemixDragBarUi) => {
     return panelEndEdgeRef.current || getContainerWidth()
   }
 
-  const triggerWidth = (trigger: number, coeff: number) => {
+  const triggerWidth = (trigger: number, coeff: number, atLeast = 0) => {
     if (trigger <= 0) return
 
     const containerWidth = getContainerWidth()
     if (props.layoutPosition === 'left') {
-      applyPanelWidth(containerWidth * coeff)
+      applyPanelWidth(Math.max(containerWidth * coeff, atLeast))
       return
     }
 
-    applyPanelWidth(getRightBoundary() * coeff)
+    applyPanelWidth(Math.max(getRightBoundary() * coeff, atLeast))
   }
 
   useEffect(() => {
@@ -147,7 +150,7 @@ const DragBar = (props: IRemixDragBarUi) => {
       applyPanelWidth(props.enhanceWidth)
       return
     }
-    triggerWidth(props.enhanceTrigger, props.coeff || 0.25)
+    triggerWidth(props.enhanceTrigger, props.coeff || 0.25, props.enhanceMinWidth)
   }, [props.enhanceTrigger])
 
   useEffect(() => {
@@ -155,6 +158,16 @@ const DragBar = (props: IRemixDragBarUi) => {
       applyPanelWidth(restoreWidthRef.current)
     }
   }, [props.resetTrigger])
+
+  // the minimum width depends on the text size: another size makes the panel grow or shrink along
+  useEffect(() => {
+    const ratio = props.minWidth / minWidthRef.current
+    if (ratio === 1) return
+    minWidthRef.current = props.minWidth
+    restoreWidthRef.current *= ratio
+    const metrics = readPanelMetrics()
+    if (metrics?.width) applyPanelWidth(metrics.width * ratio)
+  }, [props.minWidth])
 
   useLayoutEffect(() => {
     syncDragbarPosition()

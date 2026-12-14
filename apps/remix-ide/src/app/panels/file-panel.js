@@ -6,17 +6,16 @@ import { FileSystemProvider } from '@remix-ui/workspace' // eslint-disable-line
 import {Registry} from '@remix-project/remix-lib'
 import { RemixdHandle } from '../plugins/remixd-handle'
 import {PluginViewWrapper} from '@remix-ui/helper'
-import isElectron from 'is-electron'
 const { TruffleHandle } = require('../files/truffle-handle.js')
 
 /*
   Overview of APIs:
-   * fileManager: @args fileProviders (browser, shared-folder, swarm, github, etc ...) & config & editor
+   * fileManager: @args fileProviders (browser, localhost, workspace, electron) & config & editor
       - listen on browser & localhost file provider (`fileRenamed` & `fileRemoved`)
       - update the tabs, switchFile
       - trigger `currentFileChanged`
       - set the current file in the config
-   * fileProvider: currently browser, swarm, localhost, github, gist
+   * fileProvider: currently browser, localhost, workspace, electron
       - link to backend
       - provide properties `type`, `readonly`
       - provide API `resolveDirectory`, `remove`, `exists`, `rename`, `get`, `set`
@@ -37,7 +36,6 @@ const profile = {
     'getCurrentWorkspace',
     'getAvailableWorkspaceName',
     'getWorkspaces',
-    'getWorkspacesForPlugin',
     'createWorkspace',
     'switchToWorkspace',
     'setWorkspace',
@@ -45,24 +43,19 @@ const profile = {
     'renameWorkspace',
     'deleteWorkspace',
     'loadTemplate',
-    'clone',
     'isExpanded',
-    'isGist',
-    'workspaceExists',
-    'readFileFromWorkspace',
-    'existsInWorkspace'
+    'workspaceExists'
   ],
   events: ['setWorkspace', 'workspaceRenamed', 'workspaceDeleted', 'workspaceCreated', 'fileClickedFromExplorer'],
   icon: 'assets/img/fileManager.webp',
   description: 'Remix Web3 file explorer',
   kind: 'fileexplorer',
   location: 'sidePanel',
-  documentation: 'https://remix-ide.readthedocs.io/en/latest/file_explorer.html',
   version: packageJson.version,
   maintainedBy: 'Remix'
 }
 export default class Filepanel extends ViewPlugin {
-  constructor(appManager, contentImport) {
+  constructor(appManager) {
     super(profile)
     this.debug = false
     this.registry = Registry.getInstance()
@@ -74,7 +67,6 @@ export default class Filepanel extends ViewPlugin {
 
     this.remixdHandle = new RemixdHandle(this.fileProviders.localhost, appManager)
     this.truffleHandle = new TruffleHandle()
-    this.contentImport = contentImport
     this.workspaces = []
     this.appManager = appManager
     this.currentWorkspaceMetadata = null
@@ -128,7 +120,6 @@ export default class Filepanel extends ViewPlugin {
    * group 0 for file manipulations
    * group 1 for download operations
    * group 2 for running operations (script for instance)
-   * group 3 for publishing operations (gist)
    * group 4 for copying operations
    * group 5 for solidity file operations (flatten for instance)
    * group 6 for compiling operations
@@ -151,20 +142,6 @@ export default class Filepanel extends ViewPlugin {
     })
   }
 
-  /**
-   * return the gist id if the current workspace is a gist workspace, otherwise returns null
-   * @argument {String} workspaceName - the name of the workspace to check against. default to the current workspace.
-   * @returns {string} gist id or null
-   */
-  isGist (workspaceName) {
-    workspaceName = workspaceName || this.currentWorkspaceMetadata && this.currentWorkspaceMetadata.name
-    const isGist = workspaceName.startsWith('gist')
-    if (isGist) {
-      return workspaceName.split(' ')[1]
-    }
-    return null
-  }
-
   getCurrentWorkspace() {
     return this.currentWorkspaceMetadata
   }
@@ -173,80 +150,10 @@ export default class Filepanel extends ViewPlugin {
     return this.workspaces
   }
 
-  /**
-   * Returns a clean, serializable copy of workspaces for external plugins.
-   * This is necessary because plugin communication uses postMessage which requires cloneable data.
-   * Use this method instead of getWorkspaces() when calling from external plugins.
-   */
-  getWorkspacesForPlugin() {
-    if (!this.workspaces) return []
-    return this.workspaces
-      .filter(ws => ws && ws.name && ws.name !== 'null' && ws.name !== null && ws.name !== undefined)
-      .map(ws => ({
-        name: ws.name,
-        isGitRepo: ws.isGitRepo || false,
-        hasGitSubmodules: ws.hasGitSubmodules || false,
-        isGist: typeof ws.isGist === 'string' ? ws.isGist : null,
-        remoteId: ws.remoteId || null
-      }))
-  }
-
   workspaceExists(name) {
     if (!this.workspaces) return false
     const found = this.workspaces.find((workspace) => workspace.name === name)
     return !!found
-  }
-
-  async readFileFromWorkspace(workspaceName, filePath) {
-    try {
-      // Handle electron filesystem - use fileManager directly which routes to the electron provider
-      if (isElectron()) {
-        const content = await this.call('fileManager', 'readFile', filePath)
-        return content
-      }
-
-      if (!window.remixFileSystem) {
-        throw new Error('File system not ready')
-      }
-      const workspaceProvider = this.fileProviders.workspace
-      if (!workspaceProvider || !workspaceProvider.workspacesPath) {
-        throw new Error('Workspace provider not ready')
-      }
-      // Cloud mode: resolve display name to UUID for the path
-      const dirName = workspaceProvider.getWorkspaceDirName?.(workspaceName) || workspaceName
-      const fullPath = `${workspaceProvider.workspacesPath}/${dirName}/${filePath}`.replace(/\/\//g, '/')
-      const exists = await window.remixFileSystem.exists(fullPath)
-      if (!exists) throw new Error(`File not found: ${filePath} in workspace ${workspaceName}`)
-      const content = await window.remixFileSystem.readFile(fullPath, 'utf8')
-      return content
-    } catch (e) {
-      this.warn('[FilePanel] readFileFromWorkspace error:', e.message)
-      throw e
-    }
-  }
-
-  async existsInWorkspace(workspaceName, filePath) {
-    try {
-      // Handle electron filesystem - use fileManager directly which routes to the electron provider
-      if (isElectron()) {
-        return await this.call('fileManager', 'exists', filePath)
-      }
-
-      if (!window.remixFileSystem) {
-        return false
-      }
-      const workspaceProvider = this.fileProviders.workspace
-      if (!workspaceProvider || !workspaceProvider.workspacesPath) {
-        return false
-      }
-      // Cloud mode: resolve display name to UUID for the path
-      const dirName = workspaceProvider.getWorkspaceDirName?.(workspaceName) || workspaceName
-      const fullPath = `${workspaceProvider.workspacesPath}/${dirName}/${filePath}`.replace(/\/\//g, '/')
-      return await window.remixFileSystem.exists(fullPath)
-    } catch (e) {
-      this.warn('[FilePanel] existsInWorkspace error:', e.message)
-      return false
-    }
   }
 
   getAvailableWorkspaceName(name) {
@@ -320,8 +227,6 @@ export default class Filepanel extends ViewPlugin {
 
   saveRecent(workspaceName) {
     if (typeof workspaceName !== 'string') return
-    // Don't save temporary code-sample workspaces to recent list
-    if (/^code-sample(-[a-z0-9]{8})?$/.test(workspaceName)) return
     if (!localStorage.getItem('recentWorkspaces')) {
       localStorage.setItem('recentWorkspaces', JSON.stringify([ { name: workspaceName, timestamp: Date.now() } ]))
     } else {
@@ -338,12 +243,10 @@ export default class Filepanel extends ViewPlugin {
   setWorkspace(workspace) {
     const workspaceProvider = this.fileProviders.workspace
     const current = this.currentWorkspaceMetadata
-    // Cloud mode: resolve display name → UUID for the actual directory path
-    const dirName = workspaceProvider.getWorkspaceDirName?.(workspace.name) || workspace.name
     this.currentWorkspaceMetadata = {
       name: workspace.name,
       isLocalhost: workspace.isLocalhost,
-      absolutePath: `${workspaceProvider.workspacesPath}/${dirName}`,
+      absolutePath: `${workspaceProvider.workspacesPath}/${workspace.name}`,
     }
     if (this.currentWorkspaceMetadata.name !== current) {
       this.saveRecent(workspace.name)

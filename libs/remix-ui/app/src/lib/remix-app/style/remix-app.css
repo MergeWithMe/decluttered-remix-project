@@ -2,7 +2,7 @@ html { box-sizing: border-box; }
 *, *:before, *:after { box-sizing: inherit; }
 body                 {
   /* font: 14px/1.5 Lato, "Helvetica Neue", Helvetica, Arial, sans-serif; */
-  font-size          : .8rem;
+  font-size          : 0.8rem;
 }
 pre {
   overflow-x: auto;
@@ -26,7 +26,7 @@ pre {
   display            : flex;
   flex-direction     : column;
   overflow           : hidden;
-  width              : 50px;
+  width              : 3.125rem;
   user-select        : none;
 }
 /* Inner #icon-panel rendered by the VerticalIcons plugin: make it fill the
@@ -41,7 +41,7 @@ pre {
 .sidepanel           {
   display            : flex;
   flex-direction     : row-reverse;
-  width              : 320px;
+  width              : 20rem;
   transition         : width 0.25s;
 }
 .statusBar           {
@@ -52,7 +52,7 @@ pre {
 
 }
 .pinnedpanel           {
-  width              : 320px;
+  width              : 20rem;
   transition         : width 0.25s;
 }
 /* Generic "maximize the right panel" fallback for any plugin other than the
@@ -107,9 +107,6 @@ pre {
 .onboarding {
   color              : var(--text-info);
   background-color   : var(--info);
-}
-.matomoBtn {
-  width              : 100px;
 }
 .splash {
   text-align         : center;

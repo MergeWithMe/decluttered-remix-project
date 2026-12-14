@@ -8,8 +8,7 @@ const profile = {
   methods: ['analyse'],
   description: 'Using Remixd daemon, run slither static analysis',
   kind: 'other',
-  version: packageJson.version,
-  documentation: 'https://remix-ide.readthedocs.io/en/latest/slither.html'
+  version: packageJson.version
 }
 
 export class SlitherHandle extends WebsocketPlugin {

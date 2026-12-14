@@ -6,7 +6,5 @@ export interface IFilePanelApi {
         workspaceInitializationCompleted: () => void;
         switchToWorkspace: (workspace: string) => Promise<void>;
     } & StatusEvents
-    methods: IFilePanel['methods'] & {
-        clone: () => Promise<void>;
-    }
+    methods: IFilePanel['methods']
 }

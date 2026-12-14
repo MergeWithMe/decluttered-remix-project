@@ -7,7 +7,7 @@
   position: relative;
   margin: 0.5em 0 1em 0;
   border-radius: 5px;
-  line-height: 20px;
+  line-height: 1.25rem;
   padding: 8px 15px;
 }
 
@@ -18,7 +18,7 @@
   overflow-y: hidden;
   background-color: transparent;
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   border: 0 none;
   padding: 0;
   border-radius: 0;

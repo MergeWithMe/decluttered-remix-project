@@ -34,7 +34,7 @@
   min-width: 3rem;
   max-width: 3rem;
   font-family: monospace;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   text-align: right;
   padding-right: 0.5rem;
   padding-left: 0.25rem;
@@ -88,8 +88,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 0.875rem;
+  height: 0.875rem;
   font-size: 0.85rem;
   color: var(--bs-body-color);
   transition: color 0.2s;
@@ -147,9 +147,9 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  width: 24px;
-  height: 24px;
-  font-size: 14px;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.875rem;
   border: none;
   background: transparent;
   color: var(--text-muted);

@@ -6,53 +6,8 @@ import {Toaster} from '@remix-ui/toaster' // eslint-disable-line
 import { FileSystemContext } from '../contexts'
 import { browserReducer, browserInitialState } from '../reducers/workspace'
 import { branch } from '@remix-ui/git'
-import { CloudProvider } from '../cloud/cloud-context'
-import {
-  initWorkspace,
-  fetchDirectory,
-  removeInputField,
-  deleteWorkspace,
-  deleteAllWorkspaces,
-  clearPopUp,
-  publishToGist,
-  publishFilesToGist,
-  createNewFile,
-  setFocusElement,
-  createNewFolder,
-  deletePath,
-  renamePath,
-  downloadPath,
-  copyFile,
-  copyShareURL,
-  copyFolder,
-  runScript,
-  signTypedData,
-  emitContextMenuEvent,
-  handleClickFile,
-  handleExpandPath,
-  addInputField,
-  createWorkspace,
-  fetchWorkspaceDirectory,
-  renameWorkspace,
-  switchToWorkspace,
-  uploadFile,
-  uploadFolder,
-  handleDownloadWorkspace,
-  handleDownloadFiles,
-  restoreBackupZip,
-  cloneRepository,
-  moveFile,
-  moveFolder,
-  showAllBranches,
-  switchBranch,
-  createNewBranch,
-  checkoutRemoteBranch,
-  openElectronFolder,
-  getElectronRecentFolders,
-  removeRecentElectronFolder,
-  updateGitSubmodules
-} from '../actions'
-import { Modal, WorkspaceProps, WorkspaceTemplate } from '../types'
+import { initWorkspace, fetchDirectory, removeInputField, clearPopUp, createNewFile, setFocusElement, createNewFolder, deletePath, renamePath, downloadPath, copyFile, copyFolder, runScript, signTypedData, emitContextMenuEvent, handleClickFile, handleExpandPath, addInputField, fetchWorkspaceDirectory, switchToWorkspace, uploadFile, uploadFolder, moveFile, moveFolder, showAllBranches, switchBranch, createNewBranch, openElectronFolder, getElectronRecentFolders, removeRecentElectronFolder } from '../actions'
+import { Modal, WorkspaceProps } from '../types'
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { Workspace } from '../remix-ui-workspace'
 import { customAction } from '@remixproject/plugin-api'
@@ -89,10 +44,6 @@ export const FileSystemProvider = (props: WorkspaceProps) => {
     await removeInputField(path)
   }
 
-  const dispatchCreateWorkspace = async (workspaceName: string, workspaceTemplateName: WorkspaceTemplate, opts?, initGitRepo?: boolean) => {
-    await createWorkspace(workspaceName, workspaceTemplateName, opts, null, null, initGitRepo)
-  }
-
   const dispatchFetchWorkspaceDirectory = async (path: string) => {
     try {
       await fetchWorkspaceDirectory(path)
@@ -103,26 +54,6 @@ export const FileSystemProvider = (props: WorkspaceProps) => {
 
   const dispatchSwitchToWorkspace = async (name: string) => {
     await switchToWorkspace(name)
-  }
-
-  const dispatchRenameWorkspace = async (oldName: string, workspaceName: string) => {
-    await renameWorkspace(oldName, workspaceName)
-  }
-
-  const dispatchDeleteWorkspace = async (workspaceName: string) => {
-    await deleteWorkspace(workspaceName)
-  }
-
-  const dispatchDeleteAllWorkspaces = async () => {
-    await deleteAllWorkspaces()
-  }
-
-  const dispatchPublishToGist = async (path?: string) => {
-    await publishToGist(path)
-  }
-
-  const dispatchPublishFilesToGist = (selectedFiles: { key: string, type: 'file' | 'folder', content: string }[]) => {
-    publishFilesToGist(selectedFiles)
   }
 
   const dispatchUploadFile = async (target?: SyntheticEvent, targetFolder?: string) => {
@@ -161,10 +92,6 @@ export const FileSystemProvider = (props: WorkspaceProps) => {
     await copyFile(src, dest)
   }
 
-  const dispatchCopyShareURL = async (path: string) => {
-    await copyShareURL(path)
-  }
-
   const dispatchCopyFolder = async (src: string, dest: string) => {
     await copyFolder(src, dest)
   }
@@ -189,40 +116,12 @@ export const FileSystemProvider = (props: WorkspaceProps) => {
     await handleExpandPath(paths)
   }
 
-  const dispatchHandleDownloadFiles = async () => {
-    await handleDownloadFiles()
-  }
-
-  const dispatchHandleDownloadWorkspace = async () => {
-    await handleDownloadWorkspace()
-  }
-
-  const dispatchHandleRestoreBackup = async () => {
-    await restoreBackupZip()
-  }
-
-  const dispatchCloneRepository = async (url: string) => {
-    await cloneRepository(url)
-  }
-
   const dispatchMoveFile = async (src: string, dest: string) => {
     await moveFile(src, dest)
   }
 
-  const dispatchMoveFiles = async (src: string[], dest: string) => {
-    for (const path of src) {
-      await moveFile(path, dest)
-    }
-  }
-
   const dispatchMoveFolder = async (src: string, dest: string) => {
     await moveFolder(src, dest)
-  }
-
-  const dispatchMoveFolders = async (src: string[], dest: string) => {
-    for (const path of src) {
-      await moveFolder(path, dest)
-    }
   }
 
   const dispatchShowAllBranches = async () => {
@@ -235,10 +134,6 @@ export const FileSystemProvider = (props: WorkspaceProps) => {
 
   const dispatchCreateNewBranch = async (branch: string) => {
     await createNewBranch(branch)
-  }
-
-  const dispatchCheckoutRemoteBranch = async (branch: branch) => {
-    await checkoutRemoteBranch(branch)
   }
 
   const dispatchOpenElectronFolder = async (path: string) => {
@@ -267,10 +162,6 @@ export const FileSystemProvider = (props: WorkspaceProps) => {
     } catch (error) {
       console.error('Error revealing folder in explorer:', error)
     }
-  }
-
-  const dispatchUpdateGitSubmodules = async () => {
-    await updateGitSubmodules()
   }
 
   useEffect(() => {
@@ -369,14 +260,8 @@ export const FileSystemProvider = (props: WorkspaceProps) => {
     dispatchFetchDirectory,
     dispatchAddInputField,
     dispatchRemoveInputField,
-    dispatchCreateWorkspace,
     dispatchFetchWorkspaceDirectory,
     dispatchSwitchToWorkspace,
-    dispatchRenameWorkspace,
-    dispatchDeleteWorkspace,
-    dispatchDeleteAllWorkspaces,
-    dispatchPublishToGist,
-    dispatchPublishFilesToGist,
     dispatchUploadFile,
     dispatchUploadFolder,
     dispatchCreateNewFile,
@@ -386,46 +271,35 @@ export const FileSystemProvider = (props: WorkspaceProps) => {
     dispatchRenamePath,
     dispatchDownloadPath,
     dispatchCopyFile,
-    dispatchCopyShareURL,
     dispatchCopyFolder,
     dispatchRunScript,
     dispatchSignTypedData,
     dispatchEmitContextMenuEvent,
     dispatchHandleClickFile,
     dispatchHandleExpandPath,
-    dispatchHandleDownloadFiles,
-    dispatchHandleDownloadWorkspace,
-    dispatchHandleRestoreBackup,
-    dispatchCloneRepository,
     dispatchMoveFile,
-    dispatchMoveFiles,
     dispatchMoveFolder,
-    dispatchMoveFolders,
     dispatchShowAllBranches,
     dispatchSwitchToBranch,
     dispatchCreateNewBranch,
-    dispatchCheckoutRemoteBranch,
     dispatchOpenElectronFolder,
     dispatchGetElectronRecentFolders,
     dispatchRemoveRecentFolder,
     dispatchOpenElectronFolderInNewWindow,
     dispatchRevealElectronFolderInExplorer,
-    dispatchUpdateGitSubmodules,
     theme
   }
   return (
-    <CloudProvider plugin={plugin}>
-      <FileSystemContext.Provider value={value}>
-        {fs.initializingFS && (
-          <div className="text-center py-5">
-            <i className="fas fa-spinner fa-pulse fa-2x"></i>
-          </div>
-        )}
-        {!fs.initializingFS && <Workspace />}
-        <ModalDialog id="fileSystem" {...focusModal} handleHide={handleHideModal} />
-        <Toaster message={focusToaster} handleHide={handleToaster} />
-      </FileSystemContext.Provider>
-    </CloudProvider>
+    <FileSystemContext.Provider value={value}>
+      {fs.initializingFS && (
+        <div className="text-center py-5">
+          <i className="fas fa-spinner fa-pulse fa-2x"></i>
+        </div>
+      )}
+      {!fs.initializingFS && <Workspace />}
+      <ModalDialog id="fileSystem" {...focusModal} handleHide={handleHideModal} />
+      <Toaster message={focusToaster} handleHide={handleToaster} />
+    </FileSystemContext.Provider>
   )
 }
 

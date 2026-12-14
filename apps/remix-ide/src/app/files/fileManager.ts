@@ -5,10 +5,10 @@ import JSZip from 'jszip'
 import { Plugin } from '@remixproject/engine'
 import * as packageJson from '../../../../../package.json'
 import { Registry } from '@remix-project/remix-lib'
-import { fileChangedToastMsg, recursivePasteToastMsg, storageFullMessage } from '@remix-ui/helper'
+import { recursivePasteToastMsg, storageFullMessage } from '@remix-ui/helper'
 import helper from '../../lib/helper.js'
 import { RemixAppManager } from '../../remixAppManager'
-import { commitChange } from '@remix-ui/git'
+import { commitChange } from '@remix-api'
 
 /*
   attach to files event (removed renamed)
@@ -28,8 +28,8 @@ const profile = {
   methods: ['closeAllFiles', 'closeFile', 'file', 'exists', 'open', 'openFile', 'writeFile', 'writeMultipleFiles', 'writeFileNoRewrite',
     'readFile', 'copyFile', 'copyDir', 'rename', 'mkdir', 'readdir', 'dirList', 'fileList', 'remove', 'getCurrentFile', 'getFile',
     'getFolder', 'setFile', 'switchFile', 'refresh', 'getProviderOf', 'getProviderByName', 'getPathFromUrl', 'getUrlFromPath',
-    'saveCurrentFile', 'setBatchFiles', 'isGitRepo', 'isFile', 'isDirectory', 'hasGitSubmodule', 'copyFolderToJson', 'diff',
-    'hasGitSubmodules', 'getOpenedFiles', 'download'
+    'saveCurrentFile', 'setBatchFiles', 'isGitRepo', 'isFile', 'isDirectory', 'copyFolderToJson', 'diff',
+    'getOpenedFiles', 'download'
   ],
   kind: 'file-system'
 }
@@ -234,11 +234,7 @@ export default class FileManager extends Plugin {
   */
   async writeMultipleFiles(filePaths: string[], fileData: string[], folderPath: string) {
     if (this.currentRequest) {
-      const canCall = await this.askUserPermission(`writeFile`, `will write multiple files to ${folderPath}...`)
-      const required = this.appManager.isRequired(this.currentRequest.from)
-      /*if (canCall && !required) {
-        this.call('notification', 'toast', fileChangedToastMsg(this.currentRequest.from, folderPath))
-      }*/
+      await this.askUserPermission(`writeFile`, `will write multiple files to ${folderPath}...`)
     }
     try {
       for (let i = 0; i < filePaths.length; i++) {
@@ -632,12 +628,7 @@ export default class FileManager extends Plugin {
 
   async setFileContent(path, content, options?) {
     if (this.currentRequest) {
-      const canCall = await this.askUserPermission(`writeFile`, `modifying ${path} ...`)
-      const required = this.appManager.isRequired(this.currentRequest.from)
-      /*if (canCall && !required && !options?.silent) {
-        // inform the user about modification after permission is granted and even if permission was saved before
-        this.call('notification', 'toast', fileChangedToastMsg(this.currentRequest.from, path))
-      }*/
+      await this.askUserPermission(`writeFile`, `modifying ${path} ...`)
     }
     return await this._setFileInternal(path, content, options)
   }
@@ -659,8 +650,7 @@ export default class FileManager extends Plugin {
 
   /**
    * Try to resolve the given file path (the actual path in the file system)
-   * e.g if it's specified a github link, npm library, or any external content,
-   * it returns the actual path where the content can be found.
+   * e.g if it's specified an npm library, it returns the actual path where the content can be found.
    * @param {string} file url we are trying to resolve
    * @returns {{ string, provider }} file path resolved and its provider.
    */
@@ -754,8 +744,8 @@ export default class FileManager extends Plugin {
       await this.saveCurrentFile()
       // we always open the file in the editor, even if it's the same as the current one if the editor is in diff mode
       if (this.currentFile() === file && !this.editor.isDiff) {
-        // The editor can switch to a file on its own (e.g. accepting a RemixAI
-        // diff), so it may be on screen without ever being recorded here
+        // The editor can switch to a file on its own, so it may be on screen
+        // without ever being recorded here
         this.openedFiles[file] = file
         return
       }
@@ -968,13 +958,6 @@ export default class FileManager extends Plugin {
 
   async isGitRepo(): Promise<boolean> {
     const path = '.git'
-    const exists = await this.exists(path)
-
-    return exists
-  }
-
-  async hasGitSubmodules(): Promise<boolean> {
-    const path = '.gitmodules'
     const exists = await this.exists(path)
 
     return exists

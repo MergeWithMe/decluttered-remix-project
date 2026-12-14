@@ -47,7 +47,7 @@
   color: var(--custom-ai-color);
   padding: 0.2em 0.4em;
   border-radius: 3px;
-  font-size: 0.75em;
+  font-size: 0.875em;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
   white-space: pre-wrap;
   word-break: break-word;

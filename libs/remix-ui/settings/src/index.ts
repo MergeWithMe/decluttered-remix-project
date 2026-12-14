@@ -1,2 +1,2 @@
 export * from './lib/remix-ui-settings'
-export * from './lib/account-settings'
+export { writeDefaultSettings } from './lib/settings-state'

@@ -2,7 +2,6 @@ import { Plugin } from '@remixproject/engine'
 import { EventEmitter } from 'events'
 import { QueryParams } from '@remix-project/remix-lib'
 import * as packageJson from '../../../../../package.json'
-import { trackMatomoEvent } from '@remix-api'
 import { Registry } from '@remix-project/remix-lib'
 
 interface Locale {
@@ -56,7 +55,6 @@ export class LocaleModule extends Plugin {
     locales.forEach((locale) => {
       this.locales[locale.code.toLocaleLowerCase()] = locale
     })
-    // Tracking now handled via plugin API
     this.queryParams = new QueryParams()
     let queryLocale = this.queryParams.get()['lang'] as string
     queryLocale = queryLocale && queryLocale.toLocaleLowerCase()
@@ -91,8 +89,6 @@ export class LocaleModule extends Plugin {
     }
     const next = localeCode || this.active // Name
     if (next === this.active) return // --> exit out of this method
-    trackMatomoEvent(this, { category: 'locale', action: 'switchTo', name: next, isClick: true })
-
     const nextLocale = this.locales[next] // Locale
     if (!this.forced) this._deps.config.set('settings/locale', next)
 

@@ -8,12 +8,8 @@ import { PluginViewWrapper } from '@remix-ui/helper'
 import { AppAction } from 'libs/remix-ui/app/src/lib/remix-app/actions/app'
 import FilePanel from '../panels/file-panel'
 import { WorkspaceMetadata } from 'libs/remix-ui/workspace/src/lib/types'
-import { gitUIPanels } from '@remix-ui/git'
-import { HOME_TAB_NEW_UPDATES } from 'libs/remix-ui/home-tab/src/lib/components/constant'
-import axios from 'axios'
-import { UpdateInfo } from 'libs/remix-ui/home-tab/src/lib/components/types/carouselTypes'
 import { GitPlugin } from '../plugins/git'
-import { createWorkspace, deleteWorkspace, getWorkspaces, renameWorkspace, WorkspaceType } from 'libs/remix-ui/workspace/src/lib/actions'
+import { createWorkspace, deleteWorkspace, getWorkspaces, renameWorkspace } from 'libs/remix-ui/workspace/src/lib/actions'
 import { Registry } from '@remix-project/remix-lib'
 
 const TopBarProfile = {
@@ -35,14 +31,13 @@ export class Topbar extends Plugin {
   topbarExpandPath: string
   filePanel: FilePanel
   git: GitPlugin
-  workspaces: WorkspaceMetadata[] | WorkspaceType[]
+  workspaces: WorkspaceMetadata[]
   currentWorkspaceMetadata: WorkspaceMetadata
   registry: Registry
   fileProviders: any
   fileManager: any
-  desktopClientMode: boolean
 
-  constructor(filePanel: FilePanel, git: GitPlugin, desktopClientMode = false) {
+  constructor(filePanel: FilePanel, git: GitPlugin) {
     super(TopBarProfile)
     this.filePanel = filePanel
     this.registry = Registry.getInstance()
@@ -52,7 +47,6 @@ export class Topbar extends Plugin {
     this.git = git
     this.workspaces = []
     this.currentWorkspaceMetadata = null
-    this.desktopClientMode = desktopClientMode
   }
 
   onActivation(): void {
@@ -107,12 +101,10 @@ export class Topbar extends Plugin {
   setWorkspace(workspace) {
     const workspaceProvider = this.fileProviders.workspace
     const current = this.currentWorkspaceMetadata
-    // Cloud mode: resolve display name → UUID for the actual directory path
-    const dirName = workspaceProvider.getWorkspaceDirName?.(workspace.name) || workspace.name
     this.currentWorkspaceMetadata = {
       name: workspace.name,
       isLocalhost: workspace.isLocalhost,
-      absolutePath: `${workspaceProvider.workspacesPath}/${dirName}`,
+      absolutePath: `${workspaceProvider.workspacesPath}/${workspace.name}`,
     }
     if (this.currentWorkspaceMetadata.name !== current.name) {
       this.saveRecent(workspace.name)
@@ -140,29 +132,6 @@ export class Topbar extends Plugin {
 
   workspaceCreated(workspace) {
     this.emit('workspaceCreated', workspace)
-  }
-
-  async logInGithub () {
-    await this.call('menuicons', 'select', 'dgit')
-    await this.call('dgit', 'open', gitUIPanels.GITHUB)
-  }
-
-  async getLatestUpdates() {
-    try {
-      const response = await axios.get(HOME_TAB_NEW_UPDATES)
-      return response.data
-    } catch (error) {
-      console.error('Error fetching plugin list:', error)
-    }
-  }
-
-  async getLatestReleaseNotesUrl () {
-    const response = await this.getLatestUpdates()
-    const data: UpdateInfo[] = response
-    const interim = data.find(x => x.action.label.toLowerCase().includes('release notes'))
-    const targetUrl = interim?.action?.url
-    const currentReleaseVersion = packageJson.version
-    return [targetUrl, currentReleaseVersion]
   }
 
   setDispatch(dispatch: React.Dispatch<any>) {

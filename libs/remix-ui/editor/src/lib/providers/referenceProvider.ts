@@ -13,7 +13,7 @@ export class RemixReferenceProvider implements monaco.languages.ReferenceProvide
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async provideReferences(model: monaco.editor.ITextModel, position: monaco.Position, context: monaco.languages.ReferenceContext, token: monaco.CancellationToken) {
-    // Only the code editor's own files: other editors (the RemixAI changes panel) use in-memory models
+    // Only the code editor's own files: other editors (the contract wizard) use in-memory models
     if (model.uri.scheme === 'inmemory') return []
 
     const cursorPosition = this.props.editorAPI.getCursorPosition()
@@ -27,14 +27,7 @@ export class RemixReferenceProvider implements monaco.languages.ReferenceProvide
         for (const node of nodes) {
           const position = sourceMappingDecoder.decode(node.src)
           const fileInNode = compilationResult.getSourceName(position.file)
-          // Resolve via resolution index only
-          let fileTarget: string
-          try {
-            const resolved = await this.props.plugin.call('resolutionIndex', 'resolvePath', file, fileInNode)
-            fileTarget = resolved || fileInNode
-          } catch (e) {
-            fileTarget = fileInNode
-          }
+          const fileTarget = await this.props.plugin.call('contentImport', 'resolvePath', file, fileInNode)
           const fileContent = await this.props.plugin.call('fileManager', 'readFile', fileInNode)
           const lineColumn = await this.props.plugin.call('codeParser', 'getLineColumnOfPosition', position)
 

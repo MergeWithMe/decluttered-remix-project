@@ -1,15 +1,9 @@
 /* eslint-disable @nrwl/nx/enforce-module-boundaries */
 // eslint-disable-next-line no-use-before-define
-import React, { useReducer, useState, useEffect, useContext } from 'react'
-import {Toaster} from '@remix-ui/toaster' // eslint-disable-line
-import {ModalDialog} from '@remix-ui/modal-dialog' // eslint-disable-line
-import { browserReducer, browserInitialState } from 'libs/remix-ui/workspace/src/lib/reducers/workspace'
+import React, { useState, useEffect, useContext } from 'react'
+import { ModalDialog } from '@remix-ui/modal-dialog'
 import { appPlatformTypes, platformContext } from '@remix-ui/app'
-import {
-  clearPopUp
-} from 'libs/remix-ui/workspace/src/lib/actions'
 import { Modal } from 'libs/remix-ui/workspace/src/lib/types'
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { TopbarContext } from './topbarContext'
 import { Topbar } from 'apps/remix-ide/src/app/components/top-bar'
 import { RemixUiTopbar } from '..'
@@ -21,7 +15,6 @@ export interface TopbarProviderProps {
 export const TopbarProvider = (props: TopbarProviderProps) => {
   const { plugin } = props
   const platform = useContext(platformContext)
-  const [fs, fsDispatch] = useReducer(browserReducer, browserInitialState)
   const [focusModal, setFocusModal] = useState<Modal>({
     hide: true,
     title: '',
@@ -32,8 +25,6 @@ export const TopbarProvider = (props: TopbarProviderProps) => {
     cancelFn: () => {}
   })
   const [modals, setModals] = useState<Modal[]>([])
-  const [focusToaster, setFocusToaster] = useState<string>('')
-  const [toasters, setToasters] = useState<string[]>([])
   const [recentFolders, setRecentFolders] = useState<string[]>([])
 
   const fetchRecentFolders = async () => {
@@ -88,7 +79,6 @@ export const TopbarProvider = (props: TopbarProviderProps) => {
     if (platform === appPlatformTypes.desktop) {
       // Fetch recent folders after a delay to ensure workspace is initialized
       fetchRecentFolders()
-
     }
   }, [platform])
 
@@ -113,30 +103,6 @@ export const TopbarProvider = (props: TopbarProviderProps) => {
     }
   }, [modals])
 
-  useEffect(() => {
-    if (toasters.length > 0) {
-      setFocusToaster(() => {
-        return toasters[0]
-      })
-      const toasterList = toasters.slice()
-
-      toasterList.shift()
-      setToasters(toasterList)
-    }
-  }, [toasters])
-
-  useEffect(() => {
-    if (fs.notification.title) {
-      modal(fs.notification.title, fs.notification.message, fs.notification.labelOk, fs.notification.actionOk, fs.notification.labelCancel, fs.notification.actionCancel)
-    }
-  }, [fs.notification])
-
-  useEffect(() => {
-    if (fs.popup) {
-      toast(fs.popup)
-    }
-  }, [fs.popup])
-
   const handleHideModal = () => {
     setFocusModal((modal) => {
       return { ...modal, hide: true, message: null }
@@ -150,37 +116,20 @@ export const TopbarProvider = (props: TopbarProviderProps) => {
     })
   }
 
-  const handleToaster = () => {
-    setFocusToaster('')
-    clearPopUp()
-  }
-
-  const toast = (toasterMsg: string) => {
-    setToasters((messages) => {
-      messages.push(toasterMsg)
-      return [...messages]
-    })
-  }
-
   const value = {
-    fs,
-    plugin: plugin as unknown as Topbar,
+    plugin,
     modal,
-    toast,
     recentFolders,
-    fetchRecentFolders,
     openRecentFolder,
     openRecentFolderInNewWindow,
     removeRecentFolder,
-    revealRecentFolderInExplorer,
-    desktopClientMode: plugin.desktopClientMode
+    revealRecentFolderInExplorer
   }
 
   return (
     <TopbarContext.Provider value={value}>
       <RemixUiTopbar />
       <ModalDialog id="topbarModalStatic" {...focusModal} handleHide={handleHideModal} />
-      <Toaster message={focusToaster} handleHide={handleToaster} />
     </TopbarContext.Provider>
   )
 }

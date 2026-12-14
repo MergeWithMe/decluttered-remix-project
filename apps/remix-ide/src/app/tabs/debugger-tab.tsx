@@ -3,8 +3,6 @@ import { DebuggerApiMixin } from '@remix-ui/debugger-ui'
 import { ViewPlugin } from '@remixproject/engine-web'
 import * as packageJson from '../../../../../package.json'
 import React from 'react' // eslint-disable-line
-import { bleach } from '@remix-ui/helper'
-import { compilationFinishedToastMsg, compilingToastMsg, notFoundToastMsg, sourceVerificationNotAvailableToastMsg } from '@remix-ui/helper'
 import { ScopeFilterMode } from '@remix-project/remix-debug'
 
 const css = require('./styles/debugger-tab-styles') // eslint-disable-line
@@ -37,7 +35,6 @@ const profile = {
   description: 'Debug transactions',
   kind: 'debugging',
   location: 'sidePanel',
-  documentation: 'https://remix-ide.readthedocs.io/en/latest/debugger.html',
   version: packageJson.version,
   maintainedBy: 'Remix'
 }
@@ -53,22 +50,6 @@ export default class DebuggerTab extends DebuggerApiMixin(ViewPlugin) {
   }
 
   render () {
-    this.on('fetchAndCompile', 'compiling', (settings) => {
-      settings = JSON.stringify(settings, null, '\t')
-      this.call('notification', 'toast', compilingToastMsg(settings))
-    })
-
-    this.on('fetchAndCompile', 'compilationFailed', (data) => {
-      this.call('notification', 'toast', compilationFinishedToastMsg())
-    })
-
-    this.on('fetchAndCompile', 'notFound', (contractAddress) => {
-      this.call('notification', 'toast', notFoundToastMsg(contractAddress))
-    })
-
-    this.on('fetchAndCompile', 'sourceVerificationNotAvailable', () => {
-      this.call('notification', 'toast', sourceVerificationNotAvailableToastMsg())
-    })
     const onReady = (api) => { this.api = api }
 
     // Expose jumpTo to window for E2E testing
@@ -78,18 +59,6 @@ export default class DebuggerTab extends DebuggerApiMixin(ViewPlugin) {
     }
 
     return <div className="overflow-hidden" id='debugView'><DebuggerUI debuggerAPI={this} onReady={onReady} /></div>
-  }
-
-  showMessage (title, message) {
-    try {
-      this.call('notification', 'alert', {
-        id: 'debuggerTabShowMessage',
-        title,
-        message: bleach.sanitize(message)
-      })
-    } catch (e) {
-      console.log(e)
-    }
   }
 
   /**

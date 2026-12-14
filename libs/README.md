@@ -1,37 +1,17 @@
-# Remix Libraries
+# Libraries
 
-[![Discord](https://img.shields.io/badge/join-discord-brightgreen.svg?style=flat&logo=discord)](https://discord.gg/MzhfCGstNA)
-[![CircleCI](https://circleci.com/gh/remix-project-org/remix-project/tree/master.svg?style=svg)](https://circleci.com/gh/remix-project-org/remix-project/tree/master)
-[![Documentation Status](https://readthedocs.org/projects/docs/badge/?version=latest)](https://remix-ide.readthedocs.io/en/latest/index.html)
+The parts the IDE is made of. They are used from source through the path aliases in `tsconfig.base.json` and tested with `yarn test <library>`.
 
-
-**Remix libraries** are part of the Remix Project and provide tools that help smart contract development, compilation, testing & deployment. These tools also work as a core of native plugins of **Remix Web3**.
-
-**Remix Web3** is an open source web and desktop application. It fosters a fast development cycle and has a rich set of plugins with intuitive GUIs. Remix is used for the entire journey of contract development as well as being a playground for learning and teaching Ethereum.
-
-The Remix Web3 repository is specifically available **[here](https://github.com/remix-project-org/remix-project/tree/master/apps/remix-ide)**, and an online version is available at https://app.remix.live.
-
-To start with Remix Web3, check out [official documentation](https://remix-ide.readthedocs.io/en/latest/index.html).
-
-Here is the brief description of Remix libraries.
-
-+ [`remix-analyzer`](remix-analyzer/README.md): Perform static analysis on Solidity smart contracts to check security vulnerabilities and bad development practices
-+ [`remix-astwalker`](remix-astwalker/README.md): Parse solidity AST (Abstract Syntax Tree)
-+ [`remix-debug`](remix-debug/README.md): Debug Ethereum transactions. It provides several controls that allow stepping over the trace and seeing the current state of a selected step.
-+ [`remix-simulator`](remix-simulator/README.md): Web3 wrapper for different kind of providers
-+ [`remix-solidity`](remix-solidity/README.md): Load a Solidity compiler from provided URL and compile the contract using loaded compiler and return the compilation details
-+ [`remix-lib`](remix-lib/README.md): Common place for libraries being used across multiple modules
-+ [`remix-tests`](remix-tests/README.md): Unit test Solidity smart contracts. It works as a plugin & as CLI both
-+ [`remix-url-resolver`](remix-url-resolver/README.md): Provide helpers for resolving the content from external URL ( including github, swarm, ipfs etc.).
-+ [`remix-ws-templates`](remix-ws-templates/README.md): To create a workspace using different templates on Remix Web3
-+ [`remixd`](remixd/README.md): Allow accessing local filesystem from Remix Web3 by running a daemon
-
-Each library is an NPM package and has basic documentation about its usage in its own `README`.
-
-## Contributing
-
-Everyone is very welcome to contribute on Remix Project. Suggestions, issues, queries and feedback are our pleasure. Please reach us on [Discord](https://discord.gg/MzhfCGstNA) in case of any query.
-
-For more information on the contributing to the code, see our [contribution guidelines](https://github.com/remix-project-org/remix-project/blob/master/CONTRIBUTING.md).
-
-
++ [`remix-analyzer`](remix-analyzer/README.md): Static analysis of Solidity contracts for vulnerabilities and bad practices
++ `remix-api`: Types of the plugin calls and events
++ [`remix-astwalker`](remix-astwalker/README.md): Walks the Solidity AST (Abstract Syntax Tree)
++ [`remix-core-plugin`](remix-core-plugin/README.md): Plugins without UI: import resolution, compiler artefacts and metadata, library linking, proxies
++ [`remix-debug`](remix-debug/README.md): Debugger for transactions, steps through the trace and shows the state at every step
++ `remix-git`: Local git, based on isomorphic-git
++ [`remix-lib`](remix-lib/README.md): Shared code, including the rules for allowed network addresses in `src/network-policy.ts`
++ [`remix-simulator`](remix-simulator/README.md): The VM of the IDE behind an Ethereum RPC interface, and the fork of a local archive node in `src/vm-context.ts`
++ [`remix-solidity`](remix-solidity/README.md): Loads a bundled Solidity compiler and runs it
++ [`remix-tests`](remix-tests/README.md): Unit tests for Solidity contracts
++ [`remix-ui`](remix-ui/README.md): React components of the IDE
++ [`remix-ws-templates`](remix-ws-templates/README.md): Workspace templates
++ [`remixd`](remixd/README.md): Gives the web version access to a folder on disk

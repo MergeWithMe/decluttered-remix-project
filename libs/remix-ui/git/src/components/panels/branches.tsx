@@ -1,13 +1,10 @@
-import React, { useEffect, useState } from "react";
-import { gitActionsContext } from "../../state/context";
-import GitUIButton from "../buttons/gituibutton";
-import { gitPluginContext } from "../gitui";
-import { LocalBranchDetails } from "./branches/localbranchdetails";
-import { RemoteBranchDetails } from "./branches/remotebranchedetails";
-import { faSync } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { branch } from "@remix-api";
-import { FormattedMessage, useIntl } from "react-intl";
+import React, { useEffect, useState } from 'react'
+import { gitActionsContext } from '../../state/context'
+import GitUIButton from '../buttons/gituibutton'
+import { gitPluginContext } from '../gitui'
+import { LocalBranchDetails } from './branches/localbranchdetails'
+import { branch } from '@remix-api'
+import { FormattedMessage, useIntl } from 'react-intl'
 
 const pageLength = 5;
 
@@ -16,10 +13,8 @@ export const Branches = () => {
   const actions = React.useContext(gitActionsContext)
   const intl = useIntl()
   const [localBranchPage, setLocalBranchPage] = useState(1);
-  const [remoteBranchPage, setRemoteBranchPage] = useState(1);
   const [newBranch, setNewBranch] = useState({ value: "" });
   const [localBranches, setLocalBranches] = useState<branch[]>([]);
-  const [remoteBranches, setRemoteBranches] = useState<branch[]>([]);
   const [currentBranch, setCurrentBranch] = useState<branch | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -28,23 +23,16 @@ export const Branches = () => {
 
   useEffect(() => {
     if (context.branches) {
-
       if (context.currentBranch && context.currentBranch.name !== '') {
-        setCurrentBranch(context.branches.filter((branch, index) => !branch.remote && branch.name === context.currentBranch.name)[0]);
-        setLocalBranches(context.branches.filter((branch, index) => !branch.remote && branch.name !== context.currentBranch.name));
+        setCurrentBranch(context.branches.find((branch) => branch.name === context.currentBranch.name));
+        setLocalBranches(context.branches.filter((branch) => branch.name !== context.currentBranch.name));
       } else {
-        setLocalBranches(context.branches.filter((branch, index) => !branch.remote));
-      }
-      if (context.upstream) {
-        setRemoteBranches(context.branches.filter((branch, index) => branch.remote && branch.remote.name === context.upstream.name));
-      } else {
-        setRemoteBranches([]);
+        setLocalBranches(context.branches);
       }
     } else {
       setLocalBranches([]);
-      setRemoteBranches([]);
     }
-  }, [context.branches, context.defaultRemote, context.upstream, context.currentBranch]);
+  }, [context.branches, context.currentBranch]);
 
   return (
     <>
@@ -52,7 +40,7 @@ export const Branches = () => {
         {context.branches && context.branches.length ?
           <div>
             <div data-id='branches-panel-content-local-branches'>
-              <label className="text-uppercase"><FormattedMessage id="gitui.localBranches" /> </label><div className="badge text-bg-info rounded-pill ms-2">{localBranches.length}</div>
+              <label className="text-uppercase"><FormattedMessage id="gitui.localBranches" /> </label><div className="badge text-bg-info rounded-pill ms-2">{context.branches.length}</div>
               {currentBranch && <LocalBranchDetails branch={currentBranch}></LocalBranchDetails>}
               {context.branches && localBranches.slice(0, localBranchPage * pageLength).map((branch, index) => {
                 return (
@@ -64,27 +52,6 @@ export const Branches = () => {
               }}><FormattedMessage id="gitui.showMore" /></GitUIButton>}
             </div>
             <hr />
-            {context.upstream ?
-              <>
-                <div data-id='branches-panel-content-remote-branches'>
-                  <label className="text-uppercase"><FormattedMessage id="gitui.remoteBranchesOn" /> {context.upstream ? context.upstream.name : null}</label><div className="badge text-bg-info rounded-pill ms-2">{remoteBranches.length}</div>
-                  {context.branches && remoteBranches
-                    .slice(0, remoteBranchPage * pageLength)
-                    .map((branch, index) => {
-                      return (
-                        <RemoteBranchDetails allowCheckout={true} key={index} branch={branch}></RemoteBranchDetails>
-                      );
-                    })}
-                  {context.branches && remoteBranches.length > remoteBranchPage * pageLength && <><GitUIButton data-id='show-more-branches-on-remote' className="btn btn-sm" onClick={() => {
-                    setRemoteBranchPage(remoteBranchPage + 1);
-                  }}><FormattedMessage id="gitui.showMore" /></GitUIButton><br></br></>}
-                  <GitUIButton data-id={`remote-sync-${context.upstream.name}`} className="btn btn-sm" onClick={async () => {
-                    await actions.fetch({
-                      remote: context.upstream
-                    })
-                  }}><FontAwesomeIcon icon={faSync} ></FontAwesomeIcon><label className="ps-1"><FormattedMessage id="gitui.fetchMoreFromRemote" /></label></GitUIButton>
-                  <hr /></div></> : null}
-
           </div> : null}
         {context.currentBranch
           && context.currentBranch.name !== ''

@@ -1,0 +1,57 @@
+{
+  "productName": "Remix Local",
+  "appId": "local.remix.desktop",
+  "asar": true,
+  "asarUnpack": [
+    "node_modules/node-pty/**/*",
+    "node_modules/@vscode/ripgrep/**/*"
+  ],
+  "npmRebuild": false,
+  "publish": null,
+  "icon": "assets",
+  "files": [
+    "build/**/*",
+    "!build/lib",
+    "!build/remix-ide/**/*.map"
+  ],
+  "extraResources": [
+    { "from": "build/lib/nodeNetworkGuard.js", "to": "nodeNetworkGuard.js" }
+  ],
+  "directories": {
+    "output": "release"
+  },
+  "toolsets": {
+    "appimage": "1.0.3"
+  },
+  "linux": {
+    "target": "AppImage",
+    "executableName": "remix-local",
+    "artifactName": "remix-local-${version}-${arch}.${ext}",
+    "category": "Development;IDE",
+    "icon": "assets"
+  },
+  "mac": {
+    "target": "dmg",
+    "category": "public.app-category.developer-tools",
+    "icon": "assets/icon.png",
+    "darkModeSupport": true,
+    "hardenedRuntime": false,
+    "gatekeeperAssess": false,
+    "identity": null
+  },
+  "dmg": {
+    "writeUpdateInfo": false,
+    "sign": false
+  },
+  "win": {
+    "target": "nsis",
+    "icon": "assets/icon.png",
+    "forceCodeSigning": false
+  },
+  "nsis": {
+    "createDesktopShortcut": "always",
+    "allowToChangeInstallationDirectory": true,
+    "oneClick": false,
+    "differentialPackage": false
+  }
+}

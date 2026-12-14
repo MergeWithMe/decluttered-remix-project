@@ -3,7 +3,7 @@
   "compileOnSave": false,
   "ts-node": {
     "compilerOptions": {
-      "module": "NodeNext"
+      "module": "commonjs"
     }
   },
   "compilerOptions": {

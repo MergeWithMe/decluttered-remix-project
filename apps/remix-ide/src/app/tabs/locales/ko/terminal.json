@@ -16,7 +16,6 @@
   "terminal.welcomeText10": "사용 가능한 명령을 보려면 라이브러리 이름을 입력하세요",
   "terminal.text1": "이 타입의 명령은 더 이상 사용되지 않으며 기능하지 않습니다. 사용 가능한 명령을 나열하려면 remix.help()를 실행하세요.",
   "terminal.hideTerminal": "터미널 숨기기",
-  "terminal.showTerminal": "터미널 보이기",
   "terminal.clearConsole": "콘솔 초기화",
   "terminal.pendingTransactions": "대기 중인 트랜잭션",
   "terminal.toasterMsg1": "실행할 내용 없음",

@@ -1,262 +1,130 @@
-import { ReadCommitResult } from "isomorphic-git"
-import { fileStatusResult, gitLog } from "../types"
-import { repository, pagedCommits, branch, remote, commitChange, branchDifference, GitHubUser, userEmails } from "@remix-api"
-import { storage } from "../types"
-import { Endpoints } from "@octokit/types"
+import { ReadCommitResult } from 'isomorphic-git'
+import { author, branch, commitChange } from '@remix-api'
+import { fileStatusResult, gitLog, storage } from '../types'
+import { Actions } from './actions'
 
-export const fileStatus = (files: fileStatusResult[]) => {
+export const fileStatus = (files: fileStatusResult[]): Actions => {
   return {
     type: 'FILE_STATUS',
     payload: files
   }
 }
 
-export const fileStatusMerge = (files: fileStatusResult[]) => {
+export const fileStatusMerge = (files: fileStatusResult[]): Actions => {
   return {
     type: 'FILE_STATUS_MERGE',
     payload: files
   }
 }
 
-export const setCommits = (commits: ReadCommitResult[]) => {
+export const setCommits = (commits: ReadCommitResult[]): Actions => {
   return {
     type: 'SET_COMMITS',
     payload: commits
   }
 }
 
-export const setBranches = (branches: any[]) => {
+export const setBranches = (branches: any[]): Actions => {
   return {
     type: 'SET_BRANCHES',
     payload: branches
   }
 }
 
-export const setRepos = (repos: repository[]) => {
-  return {
-    type: 'SET_REPOS',
-    payload: repos
-  }
-}
-
-export const setRemoteBranches = (branches: any[]) => {
-  return {
-    type: 'SET_REMOTE_BRANCHES',
-    payload: branches
-  }
-}
-
-export const setGitHubUser = (user: GitHubUser) => {
-
-  return {
-    type: 'SET_GITHUB_USER',
-    payload: user
-  }
-}
-
-export const setUserEmails = (emails: userEmails) => {
-  return {
-    type: 'SET_USER_EMAILS',
-    payload: emails
-  }
-}
-
-export const setScopes = (scopes: string[]) => {
-  return {
-    type: 'SET_SCOPES',
-    payload: scopes
-  }
-}
-
-export const setGitHubAccessToken = (token: string) => {
-  return {
-    type: 'SET_GITHUB_ACCESS_TOKEN',
-    payload: token
-  }
-}
-
-export const setLoading = (loading: boolean) => {
+export const setLoading = (loading: boolean): Actions => {
   return {
     type: 'SET_LOADING',
     payload: loading
   }
 }
 
-export const setCanUseApp = (canUseApp: boolean) => {
+export const setCanUseApp = (canUseApp: boolean): Actions => {
   return {
     type: 'SET_CAN_USE_APP',
     payload: canUseApp
   }
 }
 
-export const setRepoName = (reponame: string) => {
-  return {
-    type: 'SET_REPO_NAME',
-    payload: reponame
-  }
-}
-
-export const setCurrentBranch = (currentBranch: branch) => {
+export const setCurrentBranch = (currentBranch: branch): Actions => {
   return {
     type: 'SET_CURRENT_BRANCH',
     payload: currentBranch
   }
 }
 
-export const setCurrenHead = (currentHead: string) => {
+export const setCurrenHead = (currentHead: string): Actions => {
   return {
     type: 'SET_CURRENT_HEAD',
     payload: currentHead
   }
 }
 
-export const setCanCommit = (canCommit: boolean) => {
+export const setCanCommit = (canCommit: boolean): Actions => {
   return {
     type: 'SET_CAN_COMMIT',
     payload: canCommit
   }
 }
 
-export const setRemotes = (remotes: remote[]) => {
-  return {
-    type: 'SET_REMOTES',
-    payload: remotes
-  }
-}
-
-export const setUpstream = (upstream: remote) => {
-  return {
-    type: 'SET_UPSTREAM',
-    payload: upstream
-  }
-}
-
-export const setCommitChanges = (commitChanges: commitChange[]) => {
+export const setCommitChanges = (commitChanges: commitChange[]): Actions => {
   return {
     type: 'SET_COMMIT_CHANGES',
     payload: commitChanges
   }
 }
 
-export const setRemoteBranchCommits = ({ branch, commits }:{
-    branch: branch,
-    commits: pagedCommits[]
-}):{
-    type: string;
-    payload: { branch: branch; commits: pagedCommits[] };
-} => {
-  return {
-    type: 'SET_REMOTE_BRANCH_COMMITS',
-    payload: { branch, commits }
-  }
-}
-
-export const resetRemoteBranchCommits = ({ branch }:{
-    branch: branch,
-}):{
-    type: string;
-    payload: { branch: branch };
-} => {
-  return {
-    type: 'RESET_REMOTE_BRANCH_COMMITS',
-    payload: { branch }
-  }
-}
-
-export const setLocalBranchCommits = ({
-  branch,
-  commits
-}: {
-    branch: branch;
-    commits: ReadCommitResult[];
-}): {
-    type: string;
-    payload: { branch: branch; commits: ReadCommitResult[] };
-} => {
+export const setLocalBranchCommits = ({ branch, commits }: { branch: branch, commits: ReadCommitResult[] }): Actions => {
   return {
     type: 'SET_LOCAL_BRANCH_COMMITS',
     payload: { branch, commits }
-  };
-};
-
-export const setBranchDifferences = ({
-  branch,
-  remote,
-  branchDifference
-}:{
-    branch: branch;
-    remote: remote;
-    branchDifference: branchDifference;
-}) => {
-  return {
-    type: 'SET_BRANCH_DIFFERENCES',
-    payload: { branch, remote, branchDifference }
   }
 }
 
-export const resetBranchDifferences = () => {
-  return {
-    type: 'RESET_BRANCH_DIFFERENCES'
-  }
-}
-
-export const setGItHubToken = (token: string) => {
-  return {
-    type: 'SET_GITHUB_ACCESS_TOKEN',
-    payload: token
-  }
-}
-
-export const setRemoteAsDefault = (remote: remote) => {
-  return {
-    type: 'SET_DEFAULT_REMOTE',
-    payload: remote
-  }
-}
-
-export const setLog = (message: gitLog) => {
+export const setLog = (message: gitLog): Actions => {
   return {
     type: 'SET_LOG',
     payload: message
   }
 }
 
-export const clearLog = () => {
+export const clearLog = (): Actions => {
   return {
-    type: 'CLEAR_LOG'
+    type: 'CLEAR_LOG',
+    payload: undefined
   }
 }
 
-export const setDesktopWorkingDir = (dir: string) => {
-  return {
-    type: 'DESKTOP_SET_WORKING_DIR',
-    payload: dir
-  }
-}
-
-export const setVersion = (version: string) => {
+export const setVersion = (version: string): Actions => {
   return {
     type: 'SET_VERSION',
     payload: version
   }
 }
-export const setStoragePayload = (storage: storage) => {
+
+export const setStoragePayload = (storage: storage): Actions => {
   return {
     type: 'SET_STORAGE',
     payload: storage
   }
 }
 
-export const setTimestamp = (timestamp: number) => {
+export const setTimestamp = (timestamp: number): Actions => {
   return {
     type: 'SET_TIMESTAMP',
     payload: timestamp
   }
 }
 
-export const setGitLogCount = (count: number) => {
+export const setGitLogCount = (count: number): Actions => {
   return {
     type: 'SET_GIT_LOG_COUNT',
     payload: count
+  }
+}
+
+export const setAuthor = (author: author): Actions => {
+  return {
+    type: 'SET_AUTHOR',
+    payload: author
   }
 }

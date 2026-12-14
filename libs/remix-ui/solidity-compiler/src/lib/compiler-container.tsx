@@ -1,18 +1,14 @@
-import React, {useEffect, useState, useRef, useReducer, useContext} from 'react' // eslint-disable-line
+import React, {useEffect, useState, useRef, useReducer} from 'react' // eslint-disable-line
 import { FormattedMessage, useIntl } from 'react-intl'
 import semver from 'semver'
 import { CompilerContainerProps } from './types'
 import { ConfigurationSettings } from '@remix-project/remix-lib'
-import { checkSpecialChars } from '@remix-ui/helper'
-import { canUseWorker, urlFromVersion, pathToURL } from '@remix-project/remix-solidity'
+import { canUseWorker, urlFromVersion } from '@remix-project/remix-solidity'
 import { compilerReducer, compilerInitialState } from './reducers/compiler'
 import { listenToEvents } from './actions/compiler'
 import { getValidLanguage } from '@remix-project/remix-solidity'
 import { ToggleSwitch } from '@remix-ui/toggle'
 import { configFileContent } from './compilerConfiguration'
-import { appPlatformTypes, platformContext, onLineContext, useAuth } from '@remix-ui/app'
-import { TrackingContext } from '@remix-ide/tracking'
-import { CompilerEvent, CompilerContainerEvent, Features } from '@remix-api'
 import * as packageJson from '../../../../../package.json'
 
 import './css/style.css'
@@ -20,15 +16,10 @@ import './css/style.css'
 import { CompilerDropdown } from './components/compiler-dropdown'
 import { CompilerHeader, CompileWith, CompileButton, CompileWithValue, frameworkNames } from './components/compiler-header'
 import { CompilerSettings } from './components/compiler-settings'
-import { AiReviewCard, AiReviewRow } from './components/ai-review'
+
 const remixConfigPath = 'remix.config.json'
-const aiCardDismissedParam = 'solidity-compiler-ai-card-dismissed'
 
 export const CompilerContainer = (props: CompilerContainerProps) => {
-  const online = useContext(onLineContext)
-  const platform = useContext(platformContext)
-  const { trackMatomoEvent: baseTrackEvent } = useContext(TrackingContext)
-  const trackMatomoEvent = <T extends CompilerEvent | CompilerContainerEvent = CompilerEvent | CompilerContainerEvent>(event: T) => baseTrackEvent?.<T>(event)
   const {
     api,
     compileTabLogic,
@@ -49,38 +40,29 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
   const [state, setState] = useState({
     autoCompile: false,
     useFileConfiguration: false,
-    matomoAutocompileOnce: true,
     optimize: false,
     compileTimeout: null,
     timeout: 300,
-    customVersions: [],
-    downloaded: [],
     compilerLicense: null,
     selectedVersion: null,
     defaultVersion: packageJson.defaultVersion, // this default version is defined: in makeMockCompiler (for browser test)
     runs: '',
     compiledFileName: '',
-    includeNightlies: false,
     language: 'Solidity',
     remappings: [],
     evmVersion: '',
     createFileOnce: true,
-    onlyDownloaded: false,
     updatedVersionSelectorFromUrlQuery: false,
   })
   const [toggleExpander, setToggleExpander] = useState<boolean>(false)
   const [compiling, setCompiling] = useState<boolean>(false)
-  const [aiCardDismissed, setAiCardDismissed] = useState<boolean>(true)
   const [hardhatConfigFile, setHardhatConfigFile] = useState<string>('hardhat.config.js')
   const [disableCompileButton, setDisableCompileButton] = useState<boolean>(false)
   const compileIcon = useRef(null)
-  const promptMessageInput = useRef(null)
   const [foundryCompilation, setFoundryCompilation] = useState(false)
   const [hhCompilation, sethhCompilation] = useState(false)
   const [truffleCompilation, setTruffleCompilation] = useState(false)
   const [compilerContainer, dispatch] = useReducer(compilerReducer, compilerInitialState)
-  const { features } = useAuth()
-  const hasAuditorPermission = features[Features.AI_AUDITOR]?.is_enabled === true
 
   useEffect(() => {
     sethhCompilation(false)
@@ -103,67 +85,18 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
   const intl = useIntl()
 
   useEffect(() => {
-    ;(async () => {
-      const dismissed = ((await api.getAppParameter(aiCardDismissedParam)) as boolean) || false
-      setAiCardDismissed(dismissed)
-    })()
-  }, [])
-
-  useEffect(() => {
     if (!isHardhatProject) return
     api.fileExists('hardhat.config.ts').then((ts) => setHardhatConfigFile(ts ? 'hardhat.config.ts' : 'hardhat.config.js'))
   }, [isHardhatProject, props.workspaceReloadFlag])
 
   useEffect(() => {
-    if (online && state.onlyDownloaded){
-      // @ts-ignore
-      api.call('compilerloader','getJsonBinData')
-    }
+    if (!solJsonBinData || state.updatedVersionSelectorFromUrlQuery) return
+    const selectedVersion = getSelectVersionFromQueryParam()
     setState((prevState) => {
-      return { ...prevState, onlyDownloaded: !online }
+      return { ...prevState, selectedVersion, updatedVersionSelectorFromUrlQuery: true }
     })
-  },[online])
-
-  useEffect(() => {
-    if (!solJsonBinData) return
-    if (!state.updatedVersionSelectorFromUrlQuery && solJsonBinData.binList && solJsonBinData.binList.length) {
-      const versionFromQueryParameter = getSelectVersionFromQueryParam()
-      if (versionFromQueryParameter.isURL) {
-        const url = versionFromQueryParameter.selectedVersion
-        modal(
-          'Load External Compiler?',
-          <div>
-            <p>A link is requesting to load a Solidity compiler from an external URL:</p>
-            <p className="text-break border rounded p-2"><code>{url}</code></p>
-            <p className="mb-0 text-warning">
-              <i className="fas fa-exclamation-triangle me-1"></i>
-              This compiler decides the bytecode Remix deploys and can request Solidity source files from your workspace during compilation. Only proceed if you trust this source.
-            </p>
-          </div>,
-          'Load Compiler',
-          () => _updateVersionSelector(state.defaultVersion, url),
-          false,
-          'Cancel',
-          () => {}
-        )
-      } else {
-        setState((prevState) => {
-          return { ...prevState, selectedVersion: versionFromQueryParameter.selectedVersion }
-        })
-        updateCurrentVersion(versionFromQueryParameter.selectedVersion)
-        _updateVersionSelector(versionFromQueryParameter.selectedVersion)
-      }
-      setState((prevState) => {
-        return { ...prevState, updatedVersionSelectorFromUrlQuery: true }
-      })
-    } else if (!solJsonBinData.binList || (solJsonBinData.binList && solJsonBinData.binList.length == 0)){
-      const version = 'builtin'
-      setState((prevState) => {
-        return { ...prevState, selectedVersion: version }
-      })
-      updateCurrentVersion(version)
-      _updateVersionSelector(version, '', false)
-    }
+    updateCurrentVersion(selectedVersion)
+    _updateVersionSelector(selectedVersion)
   }, [solJsonBinData])
 
   useEffect(() => {
@@ -176,7 +109,6 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
     ;(async () => {
       if (compileTabLogic && compileTabLogic.compiler) {
         const autocompile = ((await api.getAppParameter('autoCompile')) as boolean) || false
-        const includeNightlies = ((await api.getAppParameter('includeNightlies')) as boolean) || false
         const useFileConfiguration = ((await api.getAppParameter('useFileConfiguration')) as boolean) || false
 
         setState((prevState) => {
@@ -189,13 +121,11 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
           return {
             ...prevState,
             autoCompile: autocompile,
-            includeNightlies: includeNightlies,
             useFileConfiguration: useFileConfiguration,
             optimize: optimize,
             runs: runs,
             evmVersion: evmVersion !== null && evmVersion !== 'null' && evmVersion !== undefined && evmVersion !== 'undefined' ? evmVersion : 'default',
-            language: language !== null ? language : 'Solidity',
-            matomoAutocompileOnce: true
+            language: language !== null ? language : 'Solidity'
           }
         })
       }
@@ -207,7 +137,7 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
 
     setDisableCompileButton(isDisabled)
     setState((prevState) => {
-      return { ...prevState, matomoAutocompileOnce: true, compiledFileName }
+      return { ...prevState, compiledFileName }
     })
   }, [compiledFileName])
 
@@ -257,9 +187,6 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
 
   const toggleConfigType = () => {
     setState((prevState) => {
-      // Track configuration file toggle
-      trackMatomoEvent({ category: 'compilerContainer', action: 'useConfigurationFile', name: !state.useFileConfiguration ? 'enabled' : 'disabled', isClick: false })
-
       api.setAppParameter('useFileConfiguration', !state.useFileConfiguration)
       return { ...prevState, useFileConfiguration: !state.useFileConfiguration }
     })
@@ -292,40 +219,14 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
 
   const _retrieveVersion = (version?) => {
     if (!version) version = state.selectedVersion
-    if (version === 'builtin') version = state.defaultVersion
     return semver.coerce(version) ? semver.coerce(version).version : ''
   }
 
   const getSelectVersionFromQueryParam = () => {
-    let selectedVersion = state.defaultVersion
-    let isURL = false
-    try {
-      const versions = [...solJsonBinData.binList]
-      versions.reverse()
-
-      if (api.getCompilerQueryParameters().version) {
-        const versionFromURL = api.getCompilerQueryParameters().version
-        // Check if version is a URL and corresponding filename starts with 'soljson'
-        if (versionFromURL.startsWith('https://')) {
-          const urlArr = versionFromURL.split('/')
-          if (urlArr[urlArr.length - 1].startsWith('soljson')) {
-            isURL = true
-            selectedVersion = versionFromURL
-          }
-        } else {
-          // URL version can be like 0.8.7+commit.e28d00a7, 0.8.7 or soljson-v0.8.7+commit.e28d00a7.js
-          const selectedVersionArr = versions.filter((obj) => obj.path === versionFromURL || obj.longVersion === versionFromURL || obj.version === versionFromURL)
-          // for version like 0.8.15, there will be more than one elements in the array
-          // In that case too, index 0 will have non-nightly version object
-          if (selectedVersionArr.length) selectedVersion = selectedVersionArr[0].path
-        }
-      }
-
-    } catch (e) {
-      tooltip(intl.formatMessage({ id: 'solidity.tooltipText5' }) + e)
-    }
-
-    return { selectedVersion, isURL }
+    // the version can be given as 0.8.7+commit.e28d00a7, 0.8.7 or soljson-v0.8.7+commit.e28d00a7.js
+    const requested = api.getCompilerQueryParameters().version
+    const build = solJsonBinData.builds.find((build) => [build.path, build.longVersion, build.version].includes(requested))
+    return build ? build.path : state.defaultVersion
   }
 
   /**
@@ -344,36 +245,26 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
 
   // Load solc compiler version according to pragma in contract file
   const _setCompilerVersionFromPragma = (filename: string) => {
-    if (solJsonBinData && !solJsonBinData.selectorList) return
+    if (!solJsonBinData) return
     api.readFile(filename).then((data) => {
       if (!data) return
       const pragmaArr = data.match(/(pragma solidity (.+?);)/g)
       if (pragmaArr && pragmaArr.length === 1) {
         const pragmaStr = pragmaArr[0].replace('pragma solidity', '').trim()
         const pragma = pragmaStr.substring(0, pragmaStr.length - 1)
-        const releasedVersions = solJsonBinData.selectorList.filter((obj) => !obj.prerelease).map((obj) => obj.version)
-        const allVersions = solJsonBinData.selectorList.map((obj) => _retrieveVersion(obj.version))
-        const currentCompilerName = _retrieveVersion(state.selectedVersion)
-        // contains only numbers part, for example '0.4.22'
-        const pureVersion = _retrieveVersion()
-        // is nightly build newer than the last release
-        const isNewestNightly = currentCompilerName.includes('nightly') && semver.gt(pureVersion, releasedVersions[0])
-        // checking if the selected version is in the pragma range
-        const isInRange = semver.satisfies(pureVersion, pragma)
-        // checking if the selected version is from official compilers list(excluding custom versions) and in range or greater
-        const isOfficial = allVersions.includes(currentCompilerName)
-        if (isOfficial && !isInRange && !isNewestNightly) {
-          const compilerToLoad = semver.maxSatisfying(releasedVersions, pragma)
-          const compilerPath = solJsonBinData.selectorList.filter((obj) => !obj.prerelease && obj.version === compilerToLoad)[0].path
-          if (state.selectedVersion !== compilerPath) {
-            // @ts-ignore
-            api.call('notification', 'toast', intl.formatMessage({ id: 'solidity.toastMessage' }, { version: _retrieveVersion(compilerPath) }))
-            setState((prevState) => {
-              return { ...prevState, selectedVersion: compilerPath }
-            })
-            _updateVersionSelector(compilerPath)
-          }
+        if (semver.satisfies(_retrieveVersion(), pragma)) return
+        const compilerToLoad = semver.maxSatisfying(solJsonBinData.builds.map((build) => build.version), pragma)
+        if (!compilerToLoad) {
+          tooltip(intl.formatMessage({ id: 'solidity.noBundledCompiler' }, { pragma }))
+          return
         }
+        const compilerPath = solJsonBinData.builds.find((build) => build.version === compilerToLoad).path
+        // @ts-ignore
+        api.call('notification', 'toast', intl.formatMessage({ id: 'solidity.toastMessage' }, { version: compilerToLoad }))
+        setState((prevState) => {
+          return { ...prevState, selectedVersion: compilerPath }
+        })
+        _updateVersionSelector(compilerPath)
       }
     })
   }
@@ -458,18 +349,6 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
     compileIcon.current.setAttribute('title', intl.formatMessage({ id: 'solidity.idleTitle' }))
     compileIcon.current.classList.remove('remixui_spinningIcon')
     compileIcon.current.classList.remove('remixui_bouncingIcon')
-    if (!state.autoCompile || (state.autoCompile && state.matomoAutocompileOnce)) {
-      // trackMatomoEvent?.('compiler', 'compiled', 'solCompilationFinishedTriggeredByUser')
-      trackMatomoEvent({ category: 'compiler', action: 'compiled', name: 'with_config_file_' + state.useFileConfiguration, isClick: false })
-      trackMatomoEvent({ category: 'compiler', action: 'compiled', name: 'with_version_' + _retrieveVersion(), isClick: false })
-      // The compiled events above fire whether or not the compile worked; this one says which.
-      trackMatomoEvent({ category: 'compiler', action: 'compilationResult', name: success ? 'success' : 'error', isClick: false })
-      if (state.autoCompile && state.matomoAutocompileOnce) {
-        setState((prevState) => {
-          return { ...prevState, matomoAutocompileOnce: false }
-        })
-      }
-    }
   }
 
   const scheduleCompilation = () => {
@@ -488,9 +367,6 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
     const currentFile = api.currentFile
 
     if (!isSolFileSelected()) return
-
-    // Track compile button click
-    trackMatomoEvent({ category: 'compilerContainer', action: 'compile', name: currentFile, isClick: true })
 
     if (state.useFileConfiguration) await createNewConfigFile()
     _setCompilerVersionFromPragma(currentFile)
@@ -512,37 +388,10 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
     })
   }
 
-  const startAudit = async (auditType: 'security' | 'gas') => {
-    if (auditType === 'gas') {
-      try {
-        await (api as any).call('skillsexplorermodal', 'loadSkill', 'coding-solidity-gas-optimization')
-      } catch {
-        // skill endpoint unavailable — proceed without it
-      }
-    }
-    const fileName = state.compiledFileName
-    const fileRef = fileName ? ` File to analyze: ${fileName}.` : ''
-    const securityUpsell = hasAuditorPermission ? '' : ' At the end, mention that a more thorough and complete security audit with deeper analysis and detailed reporting is available in the Remix Pro plan.'
-    const gasUpsell = hasAuditorPermission ? '' : ' At the end, mention that a more thorough and complete gas audit with deeper analysis and detailed recommendations is available in the Remix Pro plan.'
-    const prompt = auditType === 'security'
-      ? `Perform a security audit of the following smart contract.${fileRef} Identify vulnerabilities, potential attack vectors, reentrancy issues, access control problems, and any other security risks.${securityUpsell}`
-      : `Perform a gas optimization audit of the following smart contract.${fileRef} Identify inefficient patterns, unnecessary storage operations, and suggest concrete optimizations to reduce transaction costs.${gasUpsell}`
-    trackMatomoEvent({ category: 'compilerContainer', action: auditType === 'security' ? 'startAIAudit' : 'startGasAudit', name: '', isClick: true })
-    await (api as any).call('manager', 'activatePlugin', 'remixaiassistant')
-    await (api as any).call('menuicons', 'select', 'remixaiassistant')
-    await (api as any).call('remixaiassistant', 'newConversation')
-    setTimeout(async () => {
-      await (api as any).call('remixaiassistant', 'chatPipe', prompt, false, { displayText: 'audit ' + auditType + ' ' + fileRef, source: 'compiler', presetId: auditType === 'security' ? 'security-audit' : 'gas-audit' })
-    }, 500)
-  }
-
   const compileAndRun = () => {
     const currentFile = api.currentFile
 
     if (!isSolFileSelected()) return
-
-    // Track compile and run button click
-    trackMatomoEvent({ category: 'compilerContainer', action: 'compileAndRun', name: currentFile, isClick: true })
 
     _setCompilerVersionFromPragma(currentFile)
     let externalCompType
@@ -563,82 +412,20 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
     })
   }
 
-  const _updateVersionSelector = (version, customUrl = '', setQueryParameter = true) => {
-    // update selectedversion of previous one got filtered out
-    let selectedVersion = version
-    if (!selectedVersion || !_shouldBeAdded(selectedVersion)) {
-      selectedVersion = state.defaultVersion
+  const _updateVersionSelector = (version: string) => {
+    const build = solJsonBinData.builds.find((build) => build.path === version)
+    const selectedVersion = build ? version : state.defaultVersion
+    if (!build) {
       setState((prevState) => {
         return { ...prevState, selectedVersion }
       })
     }
     updateCurrentVersion(selectedVersion)
-    if (setQueryParameter)
-      api.setCompilerQueryParameters({ version: selectedVersion })
-    let url
-
-    if (customUrl !== '') {
-      selectedVersion = customUrl
-      setState((prevState) => {
-        return {
-          ...prevState,
-          selectedVersion,
-          customVersions: [...state.customVersions, selectedVersion]
-        }
-      })
-      updateCurrentVersion(selectedVersion)
-      url = customUrl
-      if (setQueryParameter)
-        api.setCompilerQueryParameters({ version: selectedVersion })
-    } else {
-      if (checkSpecialChars(selectedVersion)) {
-        return console.log('loading ' + selectedVersion + ' not allowed, special chars not allowed.')
-      }
-      if (selectedVersion === 'builtin' || selectedVersion.indexOf('soljson') === 0) {
-        url = urlFromVersion(selectedVersion)
-      } else {
-        return console.log('loading ' + selectedVersion + ' not allowed, version should start with "soljson"')
-      }
-    }
-
-    // Workers cannot load js on "file:"-URLs and we get a
-    // "Uncaught RangeError: Maximum call stack size exceeded" error on Chromium,
-    // resort to non-worker version in that case.
-    if (selectedVersion === 'builtin') selectedVersion = state.defaultVersion
-    const useWorker = selectedVersion !== 'builtin' && (canUseWorker(selectedVersion) || platform === appPlatformTypes.desktop)
-    if (useWorker) {
-      compileTabLogic.compiler.loadVersion(true, url)
-    } else {
-      compileTabLogic.compiler.loadVersion(false, url)
-    }
-  }
-
-  const _shouldBeAdded = (version) => {
-    return !version.includes('nightly') || (version.includes('nightly') && state.includeNightlies)
-  }
-
-  const promptCompiler = () => {
-    // Track custom compiler addition prompt
-    trackMatomoEvent({ category: 'compilerContainer', action: 'addCustomCompiler', name: '', isClick: true })
-
-    // custom url https://solidity-blog.s3.eu-central-1.amazonaws.com/data/08preview/soljson.js
-    modal(
-      intl.formatMessage({
-        id: 'solidity.addACustomCompiler'
-      }),
-      promptMessage('URL'),
-      intl.formatMessage({ id: 'solidity.ok' }),
-      addCustomCompiler,
-      false,
-      intl.formatMessage({ id: 'solidity.cancel' }),
-      () => {}
-    )
+    api.setCompilerQueryParameters({ version: selectedVersion })
+    compileTabLogic.compiler.loadVersion(canUseWorker(), urlFromVersion(selectedVersion))
   }
 
   const showCompilerLicense = () => {
-    // Track compiler license view
-    trackMatomoEvent({ category: 'compilerContainer', action: 'viewLicense', name: '', isClick: true })
-
     modal(
       intl.formatMessage({ id: 'solidity.compilerLicense' }),
       state.compilerLicense ? state.compilerLicense : intl.formatMessage({ id: 'solidity.compilerLicenseMsg3' }),
@@ -647,32 +434,11 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
     )
   }
 
-  const promptMessage = (message) => {
-    return (
-      <>
-        <span>{message}</span>
-        <input type="text" data-id="modalDialogCustomPromptCompiler" className="form-control" ref={promptMessageInput} />
-      </>
-    )
-  }
-
-  const addCustomCompiler = () => {
-    const url = promptMessageInput.current.value
-
-    setState((prevState) => {
-      return { ...prevState, selectedVersion: url }
-    })
-    _updateVersionSelector(state.defaultVersion, url)
-  }
-
   const handleLoadVersion = (value) => {
-    if (value !== 'builtin' && !pathToURL[value]) return
-
-    // Track compiler selection
-    trackMatomoEvent({ category: 'compilerContainer', action: 'compilerSelection', name: value, isClick: false })
+    if (!solJsonBinData?.builds.some((build) => build.path === value)) return
 
     setState((prevState) => {
-      return { ...prevState, selectedVersion: value, matomoAutocompileOnce: true }
+      return { ...prevState, selectedVersion: value }
     })
     updateCurrentVersion(value)
     _updateVersionSelector(value)
@@ -688,25 +454,15 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
   }
 
   const handleAutoCompile = (checked: boolean) => {
-    // Track auto-compile toggle
-    trackMatomoEvent({ category: 'compilerContainer', action: 'autoCompile', name: checked ? 'enabled' : 'disabled', isClick: false })
-
     api.setAppParameter('autoCompile', checked)
     checked && compile()
     setState((prevState) => {
-      return {
-        ...prevState,
-        autoCompile: checked,
-        matomoAutocompileOnce: state.matomoAutocompileOnce || checked
-      }
+      return { ...prevState, autoCompile: checked }
     })
   }
 
   const handleOptimizeChange = (value) => {
     const checked = !!value
-
-    // Track optimization toggle
-    trackMatomoEvent({ category: 'compilerContainer', action: 'optimization', name: checked ? 'enabled' : 'disabled', isClick: false })
 
     api.setAppParameter('optimize', checked)
     compileTabLogic.setOptimize(checked)
@@ -731,31 +487,7 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
     })
   }
 
-  const handleNightliesChange = (checked: boolean) => {
-    // Track include nightlies toggle
-    trackMatomoEvent({ category: 'compilerContainer', action: 'includeNightlies', name: checked ? 'enabled' : 'disabled', isClick: false })
-
-    if (!checked) handleLoadVersion(state.defaultVersion)
-    api.setAppParameter('includeNightlies', checked)
-    setState((prevState) => {
-      return { ...prevState, includeNightlies: checked }
-    })
-  }
-
-  const handleOnlyDownloadedChange = (checked: boolean) => {
-    // Track downloaded compilers only toggle - we can use compilerSelection for this
-    trackMatomoEvent({ category: 'compilerContainer', action: 'compilerSelection', name: checked ? 'downloadedOnly' : 'allVersions', isClick: false })
-
-    if (!checked) handleLoadVersion(state.defaultVersion)
-    setState((prevState) => {
-      return { ...prevState, onlyDownloaded: checked }
-    })
-  }
-
   const handleLanguageChange = (value) => {
-    // Track language selection
-    trackMatomoEvent({ category: 'compilerContainer', action: 'languageSelection', name: value, isClick: false })
-
     compileTabLogic.setLanguage(value)
     state.autoCompile && compile()
     setState((prevState) => {
@@ -765,9 +497,6 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
 
   const handleEvmVersionChange = (value) => {
     if (!value) return
-
-    // Track EVM version selection
-    trackMatomoEvent({ category: 'compilerContainer', action: 'evmVersionSelection', name: value, isClick: false })
 
     let v = value
     if (v === 'default') {
@@ -781,7 +510,6 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
   }
 
   const handleCompileWith = (value: CompileWithValue) => {
-    trackMatomoEvent({ category: 'compilerContainer', action: 'compileWith', name: value, isClick: false })
     sethhCompilation(value === 'hardhat')
     setFoundryCompilation(value === 'foundry')
     setTruffleCompilation(value === 'truffle')
@@ -802,15 +530,7 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
     onChangeRuns(settings.runs)
   }
 
-  const dismissAiCard = () => {
-    trackMatomoEvent({ category: 'compilerContainer', action: 'dismissAIReviewCard', name: '', isClick: true })
-    api.setAppParameter(aiCardDismissedParam, true)
-    setAiCardDismissed(true)
-  }
-
   const toggleConfigurations = () => {
-    // Track advanced configuration toggle
-    trackMatomoEvent({ category: 'compilerContainer', action: 'advancedConfigToggle', name: !toggleExpander ? 'expanded' : 'collapsed', isClick: true })
     setToggleExpander(!toggleExpander)
   }
 
@@ -826,13 +546,11 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
     isFoundryProject && { value: 'foundry' as const, configFile: 'foundry.toml' },
     isTruffleProject && { value: 'truffle' as const, configFile: 'truffle-config.js' }
   ].filter(Boolean)
-  const showAiCard = !aiCardDismissed && isSolFileSelected(compiledFileName)
 
   return (
     <section className="sc-section" data-id="compilerSection">
       <CompilerHeader
         showMenu={!viaFramework}
-        onAddCustomCompiler={promptCompiler}
         onShowLicense={showCompilerLicense}
       />
 
@@ -842,24 +560,14 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
 
       {!viaFramework && (
         <>
-          {solJsonBinData && solJsonBinData.selectorList && solJsonBinData.selectorList.length > 0 && (
+          {solJsonBinData && (
             <CompilerDropdown
-              allversions={solJsonBinData.selectorList}
-              customVersions={state.customVersions}
+              builds={solJsonBinData.builds}
               selectedVersion={state.selectedVersion}
               defaultVersion={state.defaultVersion}
               handleLoadVersion={handleLoadVersion}
-              _shouldBeAdded={_shouldBeAdded}
-              onlyDownloaded={state.onlyDownloaded}
               disabled={false}
             />
-          )}
-          {state.selectedVersion && state.selectedVersion.startsWith('https://') && (
-            <div className="alert alert-warning m-2 mb-0 py-1 px-2" data-id="customCompilerWarning" role="alert">
-              <i className="fas fa-exclamation-triangle me-1"></i>
-              <strong>Custom compiler active.</strong>
-              <div className="text-break mt-1" style={{ fontSize: '0.8em' }}>{state.selectedVersion}</div>
-            </div>
           )}
           <CompilerSettings
             open={toggleExpander}
@@ -877,11 +585,6 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
             onOptimizeChange={handleOptimizeChange}
             runs={state.runs}
             onRunsChange={onChangeRuns}
-            includeNightlies={state.includeNightlies}
-            onNightliesChange={handleNightliesChange}
-            showOnlyDownloaded={platform === appPlatformTypes.desktop}
-            onlyDownloaded={state.onlyDownloaded}
-            onOnlyDownloadedChange={handleOnlyDownloadedChange}
           />
         </>
       )}
@@ -897,11 +600,8 @@ export const CompilerContainer = (props: CompilerContainerProps) => {
 
       {props.renderResults && props.renderResults({
         compiling,
-        via: viaFramework ? frameworkNames[compileWith] : undefined,
-        footer: aiCardDismissed ? <AiReviewRow onAudit={startAudit} /> : null
+        via: viaFramework ? frameworkNames[compileWith] : undefined
       })}
-
-      {showAiCard && <AiReviewCard fileName={state.compiledFileName} onAudit={startAudit} onDismiss={dismissAiCard} />}
     </section>
   )
 }

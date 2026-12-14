@@ -1,6 +1,5 @@
 import React from 'react' // eslint-disable-line
 import { Plugin } from '@remixproject/engine'
-import { trackMatomoEvent, Features } from '@remix-api'
 import { toBytes, addHexPrefix, privateToAddress, bytesToHex, isValidPrivate } from '@ethereumjs/util'
 import * as crypto from 'crypto'
 import { EventEmitter } from 'events'
@@ -8,11 +7,8 @@ import { format } from 'util'
 import { ExecutionContext } from './execution-context'
 import Config from '../config'
 import { VMProvider } from './providers/vm'
-import { InjectedProvider } from './providers/injected'
 import { NodeProvider } from './providers/node'
 import { execution, EventManager, helpers } from '@remix-project/remix-lib'
-import type { QuotedFee } from '@remix-project/remix-lib'
-import { etherScanLink, getBlockScoutUrl } from './helper'
 import { logBuilder, cancelUpgradeMsg, cancelProxyMsg, addressToString } from '@remix-ui/helper'
 import { Provider } from '@remix-ui/environment-explorer'
 
@@ -27,9 +23,11 @@ const profile = {
   name: 'blockchain',
   displayName: 'Blockchain',
   description: 'Blockchain - Logic',
-  methods: ['dumpState', 'loadContext', 'getCode', 'getTransactionReceipt', 'addProvider', 'removeProvider', 'getCurrentFork', 'isSmartAccount', 'getAccounts', 'web3VM', 'web3', 'sendRpc', 'getProvider', 'getCurrentProvider', 'getCurrentNetworkStatus', 'getCurrentNetworkCurrency', 'getAllProviders', 'getPinnedProviders', 'changeExecutionContext', 'getProviderObject', 'runTx', 'getBalanceInEther', 'getCurrentProvider', 'deployContractAndLibraries', 'runOrCallContractMethod', 'getStateDetails', 'resetAndInit', 'detectNetwork', 'isVM', 'getWeb3', 'fromWei', 'toWei', 'deployContractWithLibrary', 'newAccount', 'generatePrivateKey', 'signMessage', 'determineGasPrice'],
+  methods: ['dumpState', 'loadContext', 'getCode', 'getTransactionReceipt', 'addProvider', 'removeProvider', 'getCurrentFork', 'getAccounts', 'web3VM', 'web3', 'sendRpc', 'getProvider', 'getCurrentProvider', 'getCurrentNetworkStatus', 'getAllProviders', 'getPinnedProviders', 'changeExecutionContext', 'getProviderObject', 'runTx', 'getBalanceInEther', 'getCurrentProvider', 'deployContractAndLibraries', 'runOrCallContractMethod', 'getStateDetails', 'resetAndInit', 'detectNetwork', 'isVM', 'getWeb3', 'fromWei', 'toWei', 'deployContractWithLibrary', 'newAccount', 'generatePrivateKey', 'signMessage', 'determineGasPrice'],
   version: packageJson.version
 }
+
+const DEFAULT_PROVIDER = 'vm-osaka'
 
 // see TxRunner.ts in remix-lib
 export type Transaction = {
@@ -57,13 +55,7 @@ export class Blockchain extends Plugin {
     }
     error?: string
   }
-  networkNativeCurrency: {
-      name: string,
-      symbol: string,
-      decimals: number
-  }
-  providers: {[key: string]: VMProvider | InjectedProvider | NodeProvider }
-  registeredPluginEvents: string[]
+  providers: {[key: string]: VMProvider | NodeProvider }
   defaultPinnedProviders: string[]
   pinnedProviders: string[]
   isWorkspaceLoaded: boolean
@@ -77,11 +69,9 @@ export class Blockchain extends Plugin {
     this.events = new EventEmitter()
     this.config = config
     this.networkcallid = 0
-    this.registeredPluginEvents = []
     // the first item in the list should be latest fork.
-    this.defaultPinnedProviders = ['vm-osaka', 'vm-prague', 'vm-cancun', 'vm-monad-eight', 'vm-monad-nine', 'vm-monad-ten', 'vm-monad-next', 'vm-mainnet-fork', 'walletconnect', 'injected-MetaMask', 'basic-http-provider', 'hardhat-provider', 'foundry-provider', 'desktopHost']
+    this.defaultPinnedProviders = [DEFAULT_PROVIDER, 'vm-prague', 'vm-cancun', 'vm-custom-fork', 'basic-http-provider', 'hardhat-provider', 'foundry-provider']
     this.networkStatus = { network: { name: this.defaultPinnedProviders[0], id: ' - ' } }
-    this.networkNativeCurrency = { name: "Ether", symbol: "ETH", decimals: 18 }
     this.pinnedProviders = []
     this.setupProviders()
   }
@@ -94,34 +84,6 @@ export class Blockchain extends Plugin {
 
   onActivation() {
     this.active = true
-    this.on('manager', 'pluginActivated', (plugin) => {
-      if ((plugin && plugin.name && (plugin.name.startsWith('injected') || plugin.name === 'walletconnect')) || plugin.name === 'desktopHost') {
-        this.registeredPluginEvents.push(plugin.name)
-        this.on(plugin.name, 'chainChanged', async () => {
-          if (plugin.name === this.executionContext.executionContext) {
-            await this.changeExecutionContext({ context: plugin.name })
-            const network = await this.detectNetwork()
-            this.networkStatus = { network, error: null }
-            if (network.networkNativeCurrency) {
-              this.networkNativeCurrency = network.networkNativeCurrency
-            } else {
-              this.networkNativeCurrency = { name: "Ether", symbol: "ETH", decimals: 18 }
-            }
-            this._triggerEvent('networkStatus', [this.networkStatus])
-          }
-        })
-      }
-    })
-
-    // used to pin and select newly created forked state provider
-    this.on('udapp', 'forkStateProviderAdded', async (providerName) => {
-      const name = `vm-fs-${providerName}`
-      trackMatomoEvent(this, { category: 'blockchain', action: 'providerPinned', name: name, isClick: false })
-      // this.emit('providersChanged')
-      await this.changeExecutionContext({ context: name })
-      this.call('notification', 'toast', `New environment '${providerName}' created with forked state.`)
-    })
-
     this.setupEvents()
 
     this.call('config', 'getAppParameter', 'settings/pinned-providers').then((providers) => {
@@ -141,9 +103,6 @@ export class Blockchain extends Plugin {
 
   onDeactivation() {
     this.active = false
-    for (const pluginName of this.registeredPluginEvents) {
-      this.off(pluginName, 'chainChanged')
-    }
   }
 
   setupEvents() {
@@ -169,17 +128,16 @@ export class Blockchain extends Plugin {
         await this.loadContext(context)
       } catch (error) {
         if (context !== this.getProvider()) return
-        throw error
+        if (context === DEFAULT_PROVIDER) throw error
+        // a fork whose node is gone, or has no state for the block
+        this.call('notification', 'alert', { id: 'environmentFailed', title: 'Environment not available', message: error.message })
+        await this.call('udappEnv', 'changeExecutionContext', { context: DEFAULT_PROVIDER })
+        return
       }
       if (context !== this.getProvider()) return
       this._triggerEvent('contextChanged', [context])
       const network = await this.detectNetwork()
       this.networkStatus = { network, error: null }
-      if (network.networkNativeCurrency) {
-        this.networkNativeCurrency = network.networkNativeCurrency
-      } else {
-        this.networkNativeCurrency = { name: "Ether", symbol: "ETH", decimals: 18 }
-      }
       this._triggerEvent('networkStatus', [this.networkStatus])
     })
 
@@ -194,64 +152,8 @@ export class Blockchain extends Plugin {
     setInterval(async () => {
       const network = await this.detectNetwork()
       this.networkStatus = { network, error: null }
-      if (network.networkNativeCurrency) {
-        this.networkNativeCurrency = network.networkNativeCurrency
-      } else {
-        this.networkNativeCurrency = { name: "Ether", symbol: "ETH", decimals: 18 }
-      }
       this._triggerEvent('networkStatus', [this.networkStatus])
     }, 30000)
-
-    this.on('txRunner','transactionBroadcasted', async (txhash, isUserOp) => {
-      if (isUserOp) trackMatomoEvent(this, { category: 'udapp', action: 'safeSmartAccount', name: 'txBroadcastedFromSmartAccount', isClick: false })
-      this.logTransaction(txhash, 'gui')
-      const network = await this.executionContext.detectNetwork()
-      if (!network) return
-      if (network.name === 'VM') return
-      const viewEtherScanLink = etherScanLink(network.name, txhash)
-      const viewBlockScoutLink = await getBlockScoutUrl(network.id as any, txhash)
-      if (viewEtherScanLink) {
-        this.call(
-          'terminal',
-          'logHtml',
-          <span className="flex flex-row">
-            <a href={etherScanLink(network.name, txhash)} className="me-3" target="_blank">
-                  view on Etherscan
-            </a>
-            {' '}
-            {viewBlockScoutLink && <a href={viewBlockScoutLink} target="_blank">
-                  view on Blockscout
-            </a>}
-          </span>
-        )
-      } else {
-        this.call(
-          'terminal',
-          'logHtml',
-          <span className="flex flex-row">
-            {viewBlockScoutLink && <a href={viewBlockScoutLink} target="_blank">
-                  view on Blockscout
-            </a>}
-          </span>
-        )
-      }
-    })
-  }
-
-  async logTransaction(txhash, origin) {
-    const network = await this.detectNetwork()
-    const actionName = origin === 'plugin' ? 'sendTransaction-from-plugin' : 'sendTransaction-from-gui'
-
-    if (network && network.id) {
-      trackMatomoEvent(this, { category: 'udapp', action: actionName, name: `${txhash}-${network.id}`, isClick: false })
-    } else {
-      try {
-        const networkString = JSON.stringify(network)
-        trackMatomoEvent(this, { category: 'udapp', action: actionName, name: `${txhash}-${networkString}`, isClick: false })
-      } catch (e) {
-        trackMatomoEvent(this, { category: 'udapp', action: actionName, name: `${txhash}-unknownnetwork`, isClick: false })
-      }
-    }
   }
 
   discardPreviousConnectionAttempt () {
@@ -262,25 +164,15 @@ export class Blockchain extends Plugin {
     return this.networkStatus
   }
 
-  getCurrentNetworkCurrency() {
-    return this.networkNativeCurrency
-  }
-
-  async isSmartAccount(address) {
-    return await this.call('udappEnv', 'isSmartAccount', address)
-  }
-
   setupProviders() {
     this.providers = {}
     this.providers['vm'] = new VMProvider(this.executionContext)
-    this.providers.injected = new InjectedProvider(this.executionContext)
     this.providers.web3 = new NodeProvider(this.executionContext, this.config)
   }
 
   getCurrentProvider() {
     const provider = this.getProvider()
     if (provider && provider.startsWith('vm')) return this.providers['vm']
-    if (provider && provider.startsWith('injected')) return this.providers['injected']
     if (this.providers[provider]) return this.providers[provider]
     return this.providers.web3 // default to the common type of provider
   }
@@ -391,11 +283,9 @@ export class Blockchain extends Plugin {
       cancelLabel: 'Cancel',
       okFn: () => {
         this.runProxyTx(proxyData, implementationContractObject)
-        trackMatomoEvent(this, { category: 'blockchain', action: 'deployWithProxy', name: 'modal ok confirmation', isClick: true })
       },
       cancelFn: () => {
         this.call('notification', 'toast', cancelProxyMsg())
-        trackMatomoEvent(this, { category: 'blockchain', action: 'deployWithProxy', name: 'cancel proxy deployment', isClick: true })
       },
       hideFn: () => null
     }
@@ -411,12 +301,9 @@ export class Blockchain extends Plugin {
 
       await this.saveDeployedContractStorageLayout(implementationContractObject, address)
       this.events.emit('newProxyDeployment', address, new Date().toISOString(), implementationContractObject.contractName)
-      trackMatomoEvent(this, { category: 'blockchain', action: 'deployWithProxy', name: 'Proxy deployment successful', isClick: false })
       this.call('udappDeployedContracts', 'addInstance', addressToString(address), implementationContractObject.abi, implementationContractObject.name, implementationContractObject)
     } catch (error) {
       const log = logBuilder(error)
-
-      trackMatomoEvent(this, { category: 'blockchain', action: 'deployWithProxy', name: 'Proxy deployment failed: ' + error, isClick: false })
       return this.call('terminal', 'logHtml', log)
     }
   }
@@ -431,11 +318,9 @@ export class Blockchain extends Plugin {
       cancelLabel: 'Cancel',
       okFn: () => {
         this.runUpgradeTx(proxyAddress, data, newImplementationContractObject)
-        trackMatomoEvent(this, { category: 'blockchain', action: 'upgradeWithProxy', name: 'proxy upgrade confirmation click', isClick: true })
       },
       cancelFn: () => {
         this.call('notification', 'toast', cancelUpgradeMsg())
-        trackMatomoEvent(this, { category: 'blockchain', action: 'upgradeWithProxy', name: 'proxy upgrade cancel click', isClick: true })
       },
       hideFn: () => null
     }
@@ -448,11 +333,9 @@ export class Blockchain extends Plugin {
     try {
       await this.runTx(args)
       await this.saveDeployedContractStorageLayout(newImplementationContractObject, proxyAddress)
-      trackMatomoEvent(this, { category: 'blockchain', action: 'upgradeWithProxy', name: 'Upgrade Successful', isClick: false })
       this.call('udappDeployedContracts', 'addInstance', addressToString(proxyAddress), newImplementationContractObject.abi, newImplementationContractObject.name, newImplementationContractObject)
     } catch (error) {
       const log = logBuilder(error)
-      trackMatomoEvent(this, { category: 'blockchain', action: 'upgradeWithProxy', name: 'Upgrade failed', isClick: false })
       return this.call('terminal', 'logHtml', log)
     }
   }
@@ -602,8 +485,8 @@ export class Blockchain extends Plugin {
   }
 
   changeExecutionContext(context) {
-    if (this.currentRequest && this.currentRequest.from && !(this.currentRequest.from.startsWith('injected') || this.currentRequest.from === 'remixAI' || this.currentRequest.from === 'udappEnv')) {
-      // only injected provider can update the provider.
+    // plugins must not switch the environment behind the user's back
+    if (this.currentRequest && this.currentRequest.from && this.currentRequest.from !== 'udappEnv') {
       return
     }
     if (context.context === 'item-another-chain') {
@@ -657,8 +540,10 @@ export class Blockchain extends Plugin {
     })
   }
 
-  web3VM() {
-    return (this.providers.vm as VMProvider).web3
+  async web3VM() {
+    const vm = this.providers.vm as VMProvider
+    await vm.ready
+    return vm.web3
   }
 
   web3() {
@@ -683,12 +568,11 @@ export class Blockchain extends Plugin {
       // udapp: this.udapp.event
       udapp: this.event
     }
-    opts.api.getNetworkCurrency = () => this.getCurrentNetworkCurrency()
     const txlistener = new Txlistener(opts, this.executionContext)
     return txlistener
   }
 
-  async runOrCallContractMethod(contractName, contractAbi, funABI, contract, value, address, callType, sendParams?: { value: string, gasLimit: string, quotedFee?: QuotedFee }) {
+  async runOrCallContractMethod(contractName, contractAbi, funABI, contract, value, address, callType, sendParams?: { value: string, gasLimit: string }) {
     // contractsDetails is used to resolve libraries
     const data = await txFormat.buildData(
       contractName,
@@ -723,7 +607,6 @@ export class Blockchain extends Plugin {
         // @ts-ignore
         data.gasLimit = sendParams.gasLimit
         // @ts-ignore
-        data.quotedFee = sendParams.quotedFee
       }
     }
     const useCall = funABI.stateMutability === 'view' || funABI.stateMutability === 'pure'
@@ -792,13 +675,6 @@ export class Blockchain extends Plugin {
     } else {
       await this.getCurrentProvider().resetEnvironment()
     }
-
-    // Expose web3 for QuickDapp bridge (bypasses plugin queue)
-    ;(globalThis as any).__remixVM_web3 = this.web3()
-
-    this.on('web3Provider', 'transactionBroadcasted', (txhash) => {
-      this.logTransaction(txhash, 'plugin')
-    })
 
     this.call('txRunner', 'resetInternalRunner')
   }
@@ -939,7 +815,6 @@ export class Blockchain extends Plugin {
               })}
             </div>
           )
-          trackMatomoEvent(this, { category: 'udapp', action: 'hardhat', name: 'console.log', isClick: false })
           this.call('terminal', 'logHtml', finalLogs)
         }
       }
@@ -1003,7 +878,7 @@ export class Blockchain extends Plugin {
     try {
       const address = await this.call('udappEnv', 'getSelectedAccount')
 
-      if (!address) throw new Error('"from" is not defined. Please make sure an account is selected. If you are using a public node, it is likely that no account will be provided. In that case, add the public node to your injected provider (type Metamask) and use injected provider in Remix.')
+      if (!address) throw new Error('"from" is not defined. Please make sure an account is selected.')
       return address
     } catch (error) {
       const accounts = await this.getAccounts()
@@ -1023,11 +898,8 @@ export class Blockchain extends Plugin {
     const value = args.to ? args.data?.value : await this.call('udappDeploy', 'getValue')
     const queryValue = !args.useCall ? value : '0x0'
     let fromAddress
-    let fromSmartAccount
-    let authorizationList
     try {
       fromAddress = await this.getAccount(args)
-      fromSmartAccount = await this.isSmartAccount(fromAddress)
     } catch (e) {
       return new Promise((_, reject) => reject(e))
     }
@@ -1037,7 +909,6 @@ export class Blockchain extends Plugin {
       deployedBytecode: args.data.contractDeployedBytecode,
       useCall: args.useCall,
       from: fromAddress,
-      fromSmartAccount,
       value: queryValue,
       gasLimit: gasLimit,
       timestamp: args.data.timestamp,
@@ -1045,8 +916,7 @@ export class Blockchain extends Plugin {
       web3: await this.getWeb3(), // Pass web3 to avoid circular callback
       provider: this.getProvider(), // Pass provider to avoid circular callback deadlock
       isVM: this.executionContext.isVM(), // Pass isVM to avoid circular callback deadlock
-      determineGasPrice: await this.determineGasPrice(), // Pass gasPrice to avoid circular callback deadlock
-      quotedFee: args.data?.quotedFee
+      determineGasPrice: await this.determineGasPrice() // Pass gasPrice to avoid circular callback deadlock
     }
     const payLoad = {
       funAbi: args.data.funAbi,
@@ -1059,7 +929,6 @@ export class Blockchain extends Plugin {
 
     if (!tx.timestamp) tx.timestamp = Date.now()
     const timestamp = tx.timestamp
-    if (fromSmartAccount) trackMatomoEvent(this, { category: 'udapp', action: 'safeSmartAccount', name: 'txInitiatedFromSmartAccount', isClick: false })
     try {
       const result = await this.call('txRunner', 'rawRun', tx)
       const isVM = this.executionContext.isVM()
@@ -1073,68 +942,9 @@ export class Blockchain extends Plugin {
       const eventName = tx.useCall ? 'callExecuted' : 'transactionExecuted'
       if (await this.call('terminal', 'isPanelHidden')) this.call('terminal', 'togglePanel')
       this._triggerEvent(eventName, [null, tx.from, tx.to, tx.data, tx.useCall, result, timestamp, payLoad])
-
-      try {
-        const isEnabled = await this.call('settings', 'get', 'settings/ai-feedback')
-        const creditThreshold = await this.call('settings', 'get', 'settings/ai-feedback-credit-threshold')
-        if (isEnabled && !tx.to && !tx.useCall && !tx.isVM) {
-          const permissionsApi: any = await (this.call('auth' as any, 'getPermissionsApi') as Promise<any>).catch(() => null)
-          const permissionsResp = permissionsApi ? await permissionsApi.getPermissions().catch(() => null) : null
-          const permissions = permissionsResp?.ok ? permissionsResp.data : null
-          const permFeatures: any = permissions?.features
-          const emailGateEntry: any = Array.isArray(permFeatures)
-            ? permFeatures.find((f: any) => f?.feature_name === Features.AI_VERIFIED_ACCOUNTS)
-            : permFeatures?.[Features.AI_VERIFIED_ACCOUNTS]
-          const emailGateEnabled = emailGateEntry?.allowed === true || emailGateEntry?.is_enabled === true
-          if (emailGateEnabled && (permissions?.has_email === false || permissions?.email_verified === false)) return
-
-          const auth = await this.call('auth', 'getCredits')
-          if (auth && auth.balance > creditThreshold) {
-
-            const resolved: CompilerAbstract = await this.call('compilerArtefacts', 'getCompilerAbstractByContractName', args.data.contractName)
-            const sources = resolved.getSourceCode()
-            let source = ''
-            if (sources.target) {
-              source = sources.sources[sources.target].content
-            } else {
-              source = sources.sources[Object.keys(sources.sources)[0]].content
-            }
-
-            const copy = { ...args.data }
-            delete copy.contractBytecode
-            delete copy.contractDeployedBytecode
-            delete copy.dataHex
-
-            const copyResult = { ...result }
-            delete copyResult.data
-
-            const prompt = `A contract was just deployed. Here is the deployment data: ${JSON.stringify(copy)}, ${JSON.stringify(copyResult)}.
-            ${source ? `Here is the contract source code:\n${source}` : ''}
-            ${copy.funArgs && copy.funArgs.length ? `Here are the constructor arguments:\n${JSON.stringify(copy.funArgs)}` : ''}
-            ${args.data.contractABI ? `Here is the ABI:\n${JSON.stringify(args.data.contractABI)}` : ''}
-
-            Do the following, concisely:
-            1. Confirm the deployment (contract name, address, network, gas used) in 1-2 lines — don't over-elaborate here.
-            2. Based on the actual code/ABI, briefly note what this contract does and flag 1-3 specific things worth a closer look — e.g. access control patterns, external calls, payable functions, loops over dynamic arrays, upgradeability, or anything unusual you spot. Be specific to THIS contract, not generic advice.
-            3. Turn those flagged items into a concrete next-step offer, e.g. "I noticed an unbounded loop in withdrawAll() — want me to run /gas-audit on it?" rather than a generic feature list.
-
-            Then mention, briefly and only once:
-            - /load-skills lets RemixAI load specialized skills to analyze this contract further
-            - /gas-audit runs a gas optimization pass
-            - /load-audit-checklist saves security checklists for a contract under audits/<Contract>/, which /audit then works through
-            - Automatic feedback can be disabled under Settings → RemixAI Assistant → AI Feedback
-
-            Keep the whole response tight — a wall of text defeats the purpose.`
-            trackMatomoEvent(this, { category: 'udapp', action: 'aiFeedback', name: 'deploymentFeedback', isClick: false })
-            this.call('remixaiassistant', 'chatPipe', prompt, false, { source: 'udapp', presetId: 'deploy-contract', displayText: 'RemixAI Assistant: Contract Deployment Feedback' })
-          }
-        }
-      } catch (e) {
-        console.warn(e)
-      }
-      return new Promise((resolve) => resolve({ result, tx }))
+      return { result, tx }
     } catch (err) {
-      return new Promise((_, reject) => reject(err))
+      return Promise.reject(err)
     }
   }
 }

@@ -13,7 +13,7 @@ export const compile = (compilationTargets: Source, settings: CompilerSettings, 
     compiler.set('runs', settings?.optimizer?.runs)
     compiler.set('remappings', settings?.remappings)
     compiler.set('viaIR', settings?.viaIR)
-    compiler.loadVersion(canUseWorker(version), urlFromVersion(version))
+    compiler.loadVersion(canUseWorker(), urlFromVersion(version))
     compiler.event.register('compilationFinished', (success, compilationData, source, input, languageVersion) => {
       resolve(new CompilerAbstract(version, compilationData, source, input))
     })

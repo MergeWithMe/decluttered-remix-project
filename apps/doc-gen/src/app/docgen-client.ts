@@ -14,6 +14,7 @@ export class DocGenClient extends PluginClient {
   private currentTheme
   public eventEmitter: EventEmitter
   private build: Build
+  private generateAfterCompilation = false
   public docs: string[] = []
   private fileName: string = ''
   private contractPath: string = ''
@@ -29,14 +30,6 @@ export class DocGenClient extends PluginClient {
   }
 
   async setListeners() {
-    this.currentTheme = await this.call('theme', 'currentTheme')
-
-    this.on('theme', 'themeChanged', (theme: any) => {
-      this.currentTheme = theme
-      this.eventEmitter.emit('themeChanged', this.currentTheme)
-    });
-    this.eventEmitter.emit('themeChanged', this.currentTheme)
-
     this.on('solidity', 'compilationFinished', (fileName: string, source: SourceWithTarget, languageVersion: string, data: CompilationResult) => {
       const input: SolcInput = {
         sources: source.sources
@@ -52,12 +45,27 @@ export class DocGenClient extends PluginClient {
       this.fileName = segmentedPathList[segmentedPathList.length - 1]
       this.contractPath = segmentedPathList[0]
       this.eventEmitter.emit('compilationFinished', this.build, this.fileName)
+      if (this.generateAfterCompilation) {
+        this.generateAfterCompilation = false
+        this.generateDocs()
+      }
     })
+
+    this.on('solidity', 'compilationFailed' as any, () => {
+      this.generateAfterCompilation = false
+    })
+
+    this.on('theme', 'themeChanged', (theme: any) => {
+      this.currentTheme = theme
+      this.eventEmitter.emit('themeChanged', this.currentTheme)
+    });
+    this.currentTheme = await this.call('theme', 'currentTheme')
+    this.eventEmitter.emit('themeChanged', this.currentTheme)
   }
 
   async generateDocsCustomAction(action: customAction) {
+    this.generateAfterCompilation = true
     await this.call('solidity', 'compile', action.path[0])
-    await this.generateDocs()
   }
 
   async docgen(builds: Build[], userConfig?: Config): Promise<void> {
@@ -86,8 +94,6 @@ export class DocGenClient extends PluginClient {
   }
 
   async generateDocs() {
-    this.eventEmitter.on('compilationFinished', async (build: Build, fileName: string) => {
-      await this.docgen([build])
-    })
+    await this.docgen([this.build])
   }
 }

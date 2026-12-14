@@ -30,7 +30,7 @@
   ],
   "ts-node": {
     "compilerOptions": {
-      "module": "NodeNext",
+      "module": "commonjs"
     }
   }
 }

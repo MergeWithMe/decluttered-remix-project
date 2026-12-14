@@ -59,13 +59,6 @@ export const contextMenuActions: MenuItems = [{
   label: '',
   group: 1
 }, {
-//   id: 'copyShareURL',
-//   name: 'Copy share URL',
-//   type: ['file'],
-//   multiselect: false,
-//   label: '',
-//   group: 1
-// }, {
   id: 'download',
   name: 'Download',
   type: ['file', 'folder', 'workspace'],
@@ -88,44 +81,11 @@ export const contextMenuActions: MenuItems = [{
   label: '',
   group: 3
 }, {
-  id: 'publishFolderToGist',
-  name: 'Publish folder to gist',
-  type: ['folder'],
-  multiselect: false,
-  label: '',
-  group: 4,
-  platform: appPlatformTypes.web
-}, {
-  id: 'publishFileToGist',
-  name: 'Publish file to gist',
-  type: ['file'],
-  multiselect: false,
-  label: '',
-  group: 4,
-  platform: appPlatformTypes.web
-}, {
-  id: 'publishFilesToGist',
-  name: 'Publish files to gist',
-  type: ['file'],
-  multiselect: true,
-  label: '',
-  group: 4,
-  platform: appPlatformTypes.web
-}
-, {
   id: 'uploadFile',
   name: 'Load a Local File',
   type: ['folder', 'workspace'],
   multiselect: false,
   label: 'Load a Local File',
-  group: 4,
-  platform: appPlatformTypes.web
-},{
-  id: 'publishWorkspace',
-  name: 'Publish Workspace to Gist',
-  type: ['workspace'],
-  multiselect: false,
-  label: '',
   group: 4,
   platform: appPlatformTypes.web
 }]

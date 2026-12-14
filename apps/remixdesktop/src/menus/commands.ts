@@ -1,4 +1,4 @@
-import {app, Menu, BrowserWindow, ipcMain} from 'electron';
+import { BrowserWindow, ipcMain } from 'electron';
 import { createWindow } from '../main';
 
 
@@ -21,13 +21,7 @@ const commands: Record<string, (focusedWindow?: BrowserWindow) => void> = {
     if (focusedWindow) {
       ipcMain.emit('template:open', focusedWindow.webContents.id);
     }
-  },
-  'git:startclone': (focusedWindow) => {
-    if (focusedWindow) {
-      ipcMain.emit('git:startclone', focusedWindow.webContents.id);
-    }
   }
-
 };
 
 

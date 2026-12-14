@@ -1,9 +1,9 @@
-import { faCaretUp, faCaretDown, faArrowUp, faArrowDown, faArrowRotateRight, faCaretRight, faArrowsUpDown, faPlus, faMinus } from "@fortawesome/free-solid-svg-icons";
+import { faCaretDown, faCaretRight, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { CustomTooltip } from "@remix-ui/helper";
-import React, { useContext, useEffect } from "react";
+import React from "react";
 import { FormattedMessage } from "react-intl";
-import { gitActionsContext, pluginActionsContext } from "../../state/context";
+import { gitActionsContext } from "../../state/context";
 import { sourceControlGroup } from "../../types";
 import { gitPluginContext } from "../gitui";
 
@@ -17,7 +17,6 @@ interface SourceControlGroupNavigationProps {
 export const SourceControlGroupNavigation = (props: SourceControlGroupNavigationProps) => {
   const { eventKey, activePanel, callback, group } = props;
   const actions = React.useContext(gitActionsContext)
-  const pluginActions = React.useContext(pluginActionsContext)
   const context = React.useContext(gitPluginContext)
   const handleClick = () => {
     if (!callback) return

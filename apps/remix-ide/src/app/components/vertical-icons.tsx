@@ -6,7 +6,6 @@ import { EventEmitter } from 'events'
 import { IconRecord, RemixUiVerticalIconsPanel } from '@remix-ui/vertical-icons-panel'
 import { Profile } from '@remixproject/plugin-utils'
 import { PluginViewWrapper } from '@remix-ui/helper'
-import { profile as quickDappProfile } from '../plugins/quick-dapp-v2'
 
 const profile = {
   name: 'menuicons',
@@ -23,7 +22,6 @@ export class VerticalIcons extends Plugin {
   icons: Record<string, IconRecord> = {}
   dispatch: React.Dispatch<any> = () => {}
   pendingPinnedPlugin: any = null
-  aiModeActive = false
   rightPanelHidden = false
   leftPanelHidden = false
   constructor() {
@@ -34,16 +32,13 @@ export class VerticalIcons extends Plugin {
   }
 
   renderComponent() {
-    // These three icons must always appear last, in this order, no matter what.
-    const lastOrder = ['helpPlugin', 'planManager']
-    const fixedOrder = ['remixaiassistant', 'filePanel', 'search', 'solidity', 'udapp', 'preDeployChecks', 'debugger', 'solidityStaticAnalysis', 'solidityUnitTesting', 'quick-dapp-v2']
+    const fixedOrder = ['filePanel', 'search', 'solidity', 'udapp', 'debugger', 'solidityStaticAnalysis', 'solidityUnitTesting']
 
     const divived = Object.values(this.icons)
       .map((value) => {
         return {
           ...value,
-          isRequired: fixedOrder.indexOf(value.profile.name) > -1,
-          isLast: lastOrder.indexOf(value.profile.name) > -1
+          isRequired: fixedOrder.indexOf(value.profile.name) > -1
         }
       })
       .sort((a, b) => {
@@ -56,18 +51,11 @@ export class VerticalIcons extends Plugin {
         return fixedOrder.indexOf(a.profile.name) - fixedOrder.indexOf(b.profile.name)
       })
 
-    const last = divived
-      .filter((value) => value.isLast)
-      .sort((a, b) => {
-        return lastOrder.indexOf(a.profile.name) - lastOrder.indexOf(b.profile.name)
-      })
-
     const sorted: IconRecord[] = [
       ...required,
       ...divived.filter((value) => {
-        return !value.isRequired && !value.isLast
-      }),
-      ...last
+        return !value.isRequired
+      })
     ]
 
     this.dispatch({
@@ -84,11 +72,6 @@ export class VerticalIcons extends Plugin {
 
   onActivation() {
     this.renderComponent()
-    this.on('remixaiassistant', 'aiModeChanged', (active: boolean) => { this.aiModeActive = active })
-    // quick-dapp-v2 lives in the mainPanel (it's a tab, not a sidePanel view) so it never
-    // goes through sidePanel.addView -> menuicons.linkContent like other icons do. Register
-    // it here so it still gets a rail icon; the icon's click handler activates/focuses the tab.
-    this.linkContent(quickDappProfile)
     this.on('sidePanel', 'focusChanged', (name: string) => {
       Object.keys(this.icons).map((o) => {
         this.icons[o].active = false
@@ -110,21 +93,6 @@ export class VerticalIcons extends Plugin {
     this.on('sidePanel', 'leftSidePanelHidden', () => {
       this.leftPanelHidden = true
       this.renderComponent()
-    })
-
-    // mainPanel plugins (currently just quick-dapp-v2) are tabs, not sidePanel views, so their
-    // "active" state tracks which tab is focused instead of sidePanel's focusChanged. Scoped to
-    // location === 'mainPanel' only, so this never touches sidePanel/rightSidePanel icons.
-    this.on('tabs', 'switchApp', (name: string) => {
-      let changed = false
-      Object.keys(this.icons).forEach((key) => {
-        if ((this.icons[key].profile as any).location === 'mainPanel') {
-          const active = key === name
-          if (this.icons[key].active !== active) changed = true
-          this.icons[key].active = active
-        }
-      })
-      if (changed) this.renderComponent()
     })
 
     this.on('rightSidePanel', 'pinnedPlugin', (profile) => {
@@ -210,45 +178,21 @@ export class VerticalIcons extends Plugin {
   }
 
   unlinkContent(profile: Profile) {
-    // quick-dapp-v2's icon is manually pinned in onActivation (see linkContent(quickDappProfile)
-    // above) since it's a mainPanel tab, not a sidePanel view — closing its tab still runs
-    // through the normal removeView -> unlinkContent flow, but the icon should stay in the
-    // rail regardless, just no longer "active"
-    if (profile.name === quickDappProfile.name) {
-      if (this.icons[profile.name]) this.icons[profile.name].active = false
-      this.renderComponent()
-      return
-    }
     delete this.icons[profile.name]
     this.renderComponent()
-  }
-
-  async activateHome() {
-    await this.call('manager', 'activatePlugin', 'home')
-    await this.call('tabs', 'focus', 'home')
   }
 
   /**
    * Set an icon as active
    * @param {string} name Name of profile of the module to activate
    */
-  // In AI mode the chat is already shown in the center panel: clicking its icon
-  // must not reveal its (now empty) side-panel container — focus the prompt.
-  interceptAIModeClick(name: string): boolean {
-    if (name !== 'remixaiassistant' || !this.aiModeActive) return false
-    this.call('remixaiassistant', 'focusChatInput')
-    return true
-  }
-
   select(name: string) {
-    if (this.interceptAIModeClick(name)) return
     // TODO: Only keep `this.emit` (issue#2210)
     this.emit('showContent', name)
     this.events.emit('showContent', name)
   }
 
   async activateAndSelect(name: string) {
-    if (this.interceptAIModeClick(name)) return
     // Check if the plugin is pinned on the right side panel
     // Use localStorage as source of truth since iconRecord.pinned might be out of sync
     let isPinnedOnRightPanel = this.icons[name] && this.icons[name].pinned
@@ -299,7 +243,6 @@ export class VerticalIcons extends Plugin {
    * @param {string} name Name of profile of the module to activate
    */
   async toggle(name: string) {
-    if (this.interceptAIModeClick(name)) return
     // Check if this plugin is actually pinned on the right side panel
     // This handles cases where iconRecord.pinned state is out of sync
     try {

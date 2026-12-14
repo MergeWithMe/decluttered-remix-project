@@ -2,6 +2,7 @@ import { init , traceHelper, TransactionDebugger as Debugger, OffsetToLineColumn
 import { CompilerAbstract } from '@remix-project/remix-solidity'
 import { lineText } from '@remix-ui/editor'
 import { util } from '@remix-project/remix-lib'
+import { toChecksumAddress } from '@ethereumjs/util'
 import { BrowserProvider, ethers } from 'ethers'
 const { toHexPaddedString } = util
 
@@ -12,9 +13,12 @@ export const DebuggerApiMixin = (Base) => class extends Base {
   debuggerBackend: Debugger
   web3Provider: any
   currentSourceLocation: any
+  panelRendered: Promise<void>
+  onPanelRendered: () => void
 
   initDebuggerApi () {
     const self = this
+    this.panelRendered = new Promise((resolve) => { this.onPanelRendered = resolve })
     this.web3Provider = {
       async request (payload) {
         const ret = await self.call('web3Provider', 'sendAsync', payload)
@@ -110,12 +114,9 @@ export const DebuggerApiMixin = (Base) => class extends Base {
     this.onEditorContentChangedListener = listener
   }
 
-  onEnvChanged (listener) {
-    this.onEnvChangedListener = listener
-  }
-
   onDebugRequested (listener) {
     this.onDebugRequestedListener = listener
+    this.onPanelRendered()
   }
 
   onRemoveHighlights (listener) {
@@ -131,43 +132,41 @@ export const DebuggerApiMixin = (Base) => class extends Base {
     return this.call('indexedDbCache', 'get', key, 'debugger')
   }
 
-  async fetchContractAndCompile (address, receipt) {
+  /**
+   * Looks up the compilation result of a contract among everything compiled in this session.
+   * Falls back to the last compilation: for internal calls the only available
+   * artifact can be the interface, its source still allows to step over the call.
+   */
+  async getCompilationResult (address, receipt) {
     const target = (address && traceHelper.isContractCreation(address)) ? receipt.contractAddress : address
     const targetAddress = target || receipt.contractAddress || receipt.to
-    const codeAtAddress = await this._web3.getCode(targetAddress)
-    const output = await this.call('fetchAndCompile', 'resolve', targetAddress, codeAtAddress, '.debug')
+    let output = await this.call('compilerArtefacts', 'get', targetAddress)
+    if (!output) {
+      const code = await this._web3.getCode(targetAddress)
+      const contractData = await this.call('compilerArtefacts', 'getContractDataFromByteCode', code)
+      if (contractData) {
+        output = await this.call('compilerArtefacts', 'getCompilerAbstract', contractData.file)
+        if (output) await this.call('compilerArtefacts', 'addResolvedContract', toChecksumAddress(targetAddress), output)
+      } else {
+        output = await this.call('compilerArtefacts', 'get', '__last')
+      }
+    }
     if (output) {
       return new CompilerAbstract(output.languageversion, output.data, output.source, null, this as any)
     }
     return null
   }
 
-  async getDebugProvider () {
-    let web3
-    let network
-    try {
-      network = await this.call('network', 'detectNetwork')
-    } catch (e) {
-      web3 = this.web3()
-    }
-    if (!web3) {
-      const webDebugNode = init.web3DebugNode(network.id)
-      web3 = !webDebugNode ? this.web3() : webDebugNode
-    }
-    init.extendProvider(web3)
-    return web3
-  }
-
   async getTrace (hash) {
     if (!hash) return
-    const provider = await this.getDebugProvider()
+    const provider = this.web3()
     const currentReceipt = await provider.getTransactionReceipt(hash)
     const debug = new Debugger({
       web3: provider,
       offsetToLineColumnConverter: this.offsetToLineColumnConverter,
       compilationResult: async (address) => {
         try {
-          return await this.fetchContractAndCompile(address, currentReceipt)
+          return await this.getCompilationResult(address, currentReceipt)
         } catch (e) {
           console.error(e)
         }
@@ -190,26 +189,16 @@ export const DebuggerApiMixin = (Base) => class extends Base {
   }
 
   async debug (hash, provider?: BrowserProvider) {
-    try {
-      this.call('fetchAndCompile', 'clearCache')
-    } catch (e) {
-      console.error(e)
-    }
-    if (provider) this._web3 = provider
-    else this._web3 = await this.getDebugProvider()
+    this._web3 = provider || this.initialWeb3
     init.extendProvider(this._web3)
-    if (this.onDebugRequestedListener) {
-      this.onDebugRequestedListener(hash, this._web3).then((debuggerBackend: Debugger) => {
-        this.debuggerBackend = debuggerBackend
-      })
-    }
+    await this.panelRendered // the first request comes right after the activation, before there is a panel
+    this.debuggerBackend = await this.onDebugRequestedListener(hash, this._web3)
   }
 
   onActivation () {
     this.on('editor', 'breakpointCleared', (fileName, row) => { if (this.onBreakpointClearedListener) this.onBreakpointClearedListener(fileName, row) })
     this.on('editor', 'breakpointAdded', (fileName, row) => { if (this.onBreakpointAddedListener) this.onBreakpointAddedListener(fileName, row) })
     this.on('editor', 'contentChanged', () => { if (this.onEditorContentChangedListener) this.onEditorContentChangedListener() })
-    this.on('network', 'providerChanged', (provider) => { if (this.onEnvChangedListener) this.onEnvChangedListener(provider) })
     this.currentSourceLocation = null
   }
 
@@ -220,8 +209,6 @@ export const DebuggerApiMixin = (Base) => class extends Base {
     this.off('editor', 'contentChanged')
     this.currentSourceLocation = null
   }
-
-  showMessage (title: string, message: string) {}
 
   async onStartDebugging (debuggerBackend: any) {
     this.currentSourceLocation = null
@@ -249,4 +236,3 @@ export const DebuggerApiMixin = (Base) => class extends Base {
     this.debuggerBackend = null
   }
 }
-

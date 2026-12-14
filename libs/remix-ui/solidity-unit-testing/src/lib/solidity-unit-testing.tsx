@@ -9,8 +9,6 @@ import { format } from 'util'
 import './css/style.css'
 import { CustomTooltip } from '@remix-ui/helper'
 import { appPlatformTypes, platformContext } from '@remix-ui/app'
-import { TrackingContext } from '@remix-ide/tracking'
-import { MatomoEvent, SolidityUnitTestingEvent } from '@remix-api'
 
 interface TestObject {
   fileName: string
@@ -44,10 +42,6 @@ interface FinalResult {
 export const SolidityUnitTesting = (props: Record<string, any>) => {
   // eslint-disable-line @typescript-eslint/no-explicit-any
   const platform = useContext(platformContext)
-  const { trackMatomoEvent: baseTrackEvent } = useContext(TrackingContext)
-  const trackMatomoEvent = <T extends MatomoEvent = SolidityUnitTestingEvent>(event: T) => {
-    baseTrackEvent?.<T>(event)
-  }
   const { helper, testTab, initialPath } = props
   const { testTabLogic } = testTab
 
@@ -279,7 +273,6 @@ export const SolidityUnitTesting = (props: Record<string, any>) => {
       }
       finalLogs = finalLogs + '&emsp;' + formattedLog + '\n'
     }
-    trackMatomoEvent({ category: 'solidityUnitTesting', action: 'hardhat', name: 'console.log', isClick: true })
     testTab.call('terminal', 'logHtml', { type: 'log', value: finalLogs })
   }
 
@@ -615,7 +608,7 @@ export const SolidityUnitTesting = (props: Record<string, any>) => {
           currentCompilerUrl,
           evmVersion,
           optimize,
-          usingWorker: canUseWorker(currentVersion) || platform === appPlatformTypes.desktop,
+          usingWorker: canUseWorker() || platform === appPlatformTypes.desktop,
           runs,
         }
         const deployCb = async (file: string, contractAddress: string) => {
@@ -647,8 +640,9 @@ export const SolidityUnitTesting = (props: Record<string, any>) => {
         )
       })
       .catch((error: Error) => {
-        console.log(error)
-        if (error) return // eslint-disable-line
+        console.error(error)
+        updateFinalResult([{ message: error.message, severity: 'error' }], null, testFilePath)
+        callback(error)
       })
   }
 
@@ -665,7 +659,6 @@ export const SolidityUnitTesting = (props: Record<string, any>) => {
     const tests: string[] = selectedTests.current
     if (!tests || !tests.length) return
     else setProgressBarHidden(false)
-    trackMatomoEvent({ category: 'solidityUnitTesting', action: 'runTests', name: 'nbTestsRunning' + tests.length, isClick: true })
     eachOfSeries(tests, (value: string, key: string, callback: any) => {
       // eslint-disable-line @typescript-eslint/no-explicit-any
       if (hasBeenStopped.current) return
@@ -806,7 +799,7 @@ export const SolidityUnitTesting = (props: Record<string, any>) => {
             placement={'top'}
           >
             <button
-              className="btn border w-50"
+              className="btn border w-100"
               data-id="testTabGenerateTestFile"
               disabled={disableGenerateButton}
               onClick={async () => {
@@ -818,18 +811,6 @@ export const SolidityUnitTesting = (props: Record<string, any>) => {
             >
               <FormattedMessage id="solidityUnitTesting.generate" />
             </button>
-          </CustomTooltip>
-          <CustomTooltip
-            tooltipId="generateTestsLinktooltip"
-            tooltipClasses="text-nowrap"
-            tooltipText={<FormattedMessage id="solidityUnitTesting.generateTestsLinkTooltip" />}
-            placement={'top'}
-          >
-            <a className="btn border text-decoration-none pe-0 d-flex w-50 ms-2" target="__blank" href="https://remix-ide.readthedocs.io/en/latest/unittesting.html#test-directory">
-              <label className="btn p-1 m-0">
-                <FormattedMessage id="solidityUnitTesting.howToUse" />
-              </label>
-            </a>
           </CustomTooltip>
         </div>
         <div className="d-flex p-2">

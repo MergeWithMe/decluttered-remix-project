@@ -12,8 +12,6 @@ In the Ethereum blockchain there are two different types of accounts:
 These two concepts are separated: until now EOAs don't have code associated with them.
 But with the Pectra upgrade, EOAs can now host code and can directly run code.
 
-For more information please see [this page](https://eip7702.io).
-
 ## How To
 
 This section explains how to run this project. We are going to assign a piece of code to an EOA:
@@ -29,9 +27,9 @@ This section explains how to run this project. We are going to assign a piece of
 
 ## What's Next
 
-From the Template explorer, you can create a project using the template `Account Abstraction`:
-Open the file `contracts/accounts/Simple7702Account.sol`,
-this uses a standard implementation of an 7702 account.
+From the Template explorer, you can create a project using the template `Intro to EIP-7702`:
+Open the file `contracts/Example7702.sol`,
+this contains a small implementation of an 7702 account.
 
 - Compile and deploy this contract (make sure you select the correct contract).
 - Check how the functions are being implemented. Specifically the function `execute` and `executeBatch`.

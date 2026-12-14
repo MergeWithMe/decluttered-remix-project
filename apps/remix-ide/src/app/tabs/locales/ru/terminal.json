@@ -16,7 +16,6 @@
   "terminal.welcomeText10": "Введите имя библиотеки, чтобы увидеть доступные команды",
   "terminal.text1": "Этот тип команды устарел и больше не функционирует. Пожалуйста, запустите remix.help(), чтобы получить список доступных команд.",
   "terminal.hideTerminal": "Скрыть терминал",
-  "terminal.showTerminal": "Показать терминал",
   "terminal.clearConsole": "Очистить консоль",
   "terminal.pendingTransactions": "Ожидающие транзакции",
   "terminal.toasterMsg1": "нет контента для выполнения",

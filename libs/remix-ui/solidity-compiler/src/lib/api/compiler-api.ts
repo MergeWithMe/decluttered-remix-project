@@ -395,10 +395,6 @@ export const CompilerApiMixin = (Base) => class extends Base {
           else this.compileTabLogic.runCompiler('remix').catch((error) => {
             this.call('notification', 'toast', error.message)
           })
-        } else if (this.currentFile && this.currentFile.endsWith('.circom')) {
-          await this.call('circuit-compiler', 'compile', this.currentFile)
-        } else if (this.currentFile && this.currentFile.endsWith('.vy')) {
-          await this.call('vyper', 'vyperCompileCustomAction', this.currentFile)
         }
       }
     }

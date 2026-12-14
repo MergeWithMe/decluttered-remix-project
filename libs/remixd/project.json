@@ -9,23 +9,28 @@
   "targets": {
     "build": {
       "executor": "@nrwl/js:tsc",
-      "outputs": ["{options.outputPath}"],
+      "outputs": [
+        "{options.outputPath}"
+      ],
       "options": {
         "outputPath": "dist/libs/remixd",
         "main": "libs/remixd/src/index.ts",
         "tsConfig": "libs/remixd/tsconfig.lib.json",
         "updateBuildableProjectDepsInPackageJson": false,
         "assets": [
-          "libs/remixd/*.md",
-          "libs/remixd/origins.json"
+          "libs/remixd/*.md"
         ]
       }
     },
     "lint": {
       "executor": "@nrwl/linter:eslint",
-      "outputs": ["{options.outputFile}"],
+      "outputs": [
+        "{options.outputFile}"
+      ],
       "options": {
-        "lintFilePatterns": ["libs/remixd/**/*.ts"],
+        "lintFilePatterns": [
+          "libs/remixd/**/*.ts"
+        ],
         "eslintConfig": "libs/remixd/.eslintrc"
       }
     }

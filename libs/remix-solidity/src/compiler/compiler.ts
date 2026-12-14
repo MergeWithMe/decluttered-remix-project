@@ -24,28 +24,6 @@ function isSolOrYulPath(path: string): boolean {
   return path.endsWith('.sol') || path.endsWith('.yul')
 }
 
-function hasDotSegment(path: string): boolean {
-  return path.split('/').some(segment => segment.startsWith('.'))
-}
-
-// Origins that ship the official Solidity WASM binaries. Compilers loaded
-// from these hosts use the standard ES worker with full import-callback support.
-// Any other origin goes through the sandboxed iframe worker.
-const TRUSTED_COMPILER_ORIGINS = new Set([
-  'https://binaries.soliditylang.org',
-])
-
-function needsSandbox(url: string): boolean {
-  try {
-    const urlOrigin = new URL(url).origin
-    const pageOrigin = typeof window !== 'undefined' ? window.location.origin : ''
-    if (urlOrigin === pageOrigin) return false
-    return !TRUSTED_COMPILER_ORIGINS.has(urlOrigin)
-  } catch {
-    return false
-  }
-}
-
 /*
   trigger compilationFinished, compilerLoaded, compilationStarted, compilationDuration
 */
@@ -53,7 +31,6 @@ export class Compiler {
   event
   state: CompilerState
   handleImportCall
-  private workerHandlerIsSandboxed = false
   constructor(handleImportCall?: (fileurl: string, cb) => void) {
     this.event = new EventManager()
     this.handleImportCall = handleImportCall
@@ -100,15 +77,10 @@ export class Compiler {
     if (key === 'runs') this.state['runs'] = parseInt(value)
   }
 
-  private async resolveWorkerHandler(useSandbox: boolean): Promise<EsWebWorkerHandlerInterface | null> {
+  private async resolveWorkerHandler(): Promise<EsWebWorkerHandlerInterface | null> {
     if (typeof (window) !== 'undefined' && Worker) {
-      if (useSandbox) {
-        const { SandboxedWorkerHandler } = await import('../lib/sandboxed-worker/sandboxed-worker-handler')
-        return new SandboxedWorkerHandler()
-      } else {
-        const ESWebWorker = await import('../lib/es-web-worker/es-web-worker-handler')
-        return new ESWebWorker.default()
-      }
+      const ESWebWorker = await import('../lib/es-web-worker/es-web-worker-handler')
+      return new ESWebWorker.default()
     }
     return null
   }
@@ -126,7 +98,7 @@ export class Compiler {
     this.gatherImports(files, missingInputs, (error, input) => {
       if (error) {
         this.state.lastCompilationResult = null
-        this.event.trigger('compilationFinished', [false, { error: { formattedMessage: error.message || error, severity: 'error' } }, files, input, this.state.currentVersion])
+        this.event.trigger('compilationFinished', [false, { error: { formattedMessage: error.message || error, severity: 'error' } }, { sources: files, target: this.state.target }, input, this.state.currentVersion])
       } else if (this.state.compileJSON && input) { this.state.compileJSON(input, timeStamp) }
     })
   }
@@ -230,46 +202,36 @@ export class Compiler {
   }
 
   /**
-   * @dev Load compiler using given version (used by remix-tests CLI)
-   * @param version compiler version
+   * @dev Use an already loaded compiler (used by remix-tests CLI)
+   * @param compiler solc-js compiler object
    */
 
-  loadRemoteVersion(version: string): void {
-    console.log(`Loading remote solc version ${version} ...`)
-    const compiler: any = require('solc') // eslint-disable-line
-    compiler.loadRemoteVersion(version, (err, remoteCompiler) => {
-      if (err) {
-        console.error('Error in loading remote solc compiler: ', err)
-      } else {
-        let license
-        this.state.compileJSON = (source: SourceWithTarget) => {
-          const missingInputs: string[] = []
-          const missingInputsCallback = (path: string) => {
-            missingInputs.push(path)
-            return { error: 'Deferred import' }
-          }
-          let result: CompilationResult = {}
-          let input = ""
-          try {
-            if (source && source.sources) {
-              const { optimize, runs, evmVersion, language, remappings, useFileConfiguration, configFileContent, viaIR } = this.state
-              if (useFileConfiguration) {
-                input = compilerInputForConfigFile(source.sources, configFileContent)
-              } else {
-                input = compilerInput(source.sources, { optimize, runs, evmVersion, language, remappings, viaIR })
-              }
-
-              result = JSON.parse(remoteCompiler.compile(input, { import: missingInputsCallback }))
-              license = remoteCompiler.license()
-            }
-          } catch (exception) {
-            result = { error: { formattedMessage: 'Uncaught JavaScript exception:\n' + exception, severity: 'error', mode: 'panic' } }
-          }
-          this.onCompilationFinished(result, missingInputs, source, input, version)
-        }
-        this.onCompilerLoaded(version, license)
+  useCompiler(compiler: any): void {
+    const version = compiler.version()
+    this.state.compileJSON = (source: SourceWithTarget) => {
+      const missingInputs: string[] = []
+      const missingInputsCallback = (path: string) => {
+        missingInputs.push(path)
+        return { error: 'Deferred import' }
       }
-    })
+      let result: CompilationResult = {}
+      let input = ""
+      try {
+        if (source && source.sources) {
+          const { optimize, runs, evmVersion, language, remappings, useFileConfiguration, configFileContent, viaIR } = this.state
+          if (useFileConfiguration) {
+            input = compilerInputForConfigFile(source.sources, configFileContent)
+          } else {
+            input = compilerInput(source.sources, { optimize, runs, evmVersion, language, remappings, viaIR })
+          }
+          result = JSON.parse(compiler.compile(input, { import: missingInputsCallback }))
+        }
+      } catch (exception) {
+        result = { error: { formattedMessage: 'Uncaught JavaScript exception:\n' + exception, severity: 'error', mode: 'panic' } }
+      }
+      this.onCompilationFinished(result, missingInputs, source, input, version)
+    }
+    this.onCompilerLoaded(version, compiler.license())
   }
 
   /**
@@ -286,9 +248,8 @@ export class Compiler {
       this.state.worker = null
     }
     if (usingWorker) {
-      const useSandbox = needsSandbox(url)
-      this.resolveWorkerHandler(useSandbox).then((handler) => {
-        if (handler) this.loadWorker(url, handler, useSandbox)
+      this.resolveWorkerHandler().then((handler) => {
+        if (handler) this.loadWorker(url, handler)
       })
     } else {
       this.loadInternal(url)
@@ -326,8 +287,7 @@ export class Compiler {
    * @param url URL to load compiler from
    */
 
-  loadWorker(url: string, handler: EsWebWorkerHandlerInterface, isSandboxed: boolean): void {
-    this.workerHandlerIsSandboxed = isSandboxed
+  loadWorker(url: string, handler: EsWebWorkerHandlerInterface): void {
     this.state.worker = handler.getWorker()
     const jobs: Record<'sources', SourceWithTarget>[] = []
 
@@ -414,12 +374,10 @@ export class Compiler {
     while (importHints.length > 0) {
       const m: string = importHints.pop() as string
       if (m && m in files) continue
-      // Block non-.sol/.yul extensions unconditionally; block dotfolder segments
-      // only for sandboxed compilers (untrusted compiler exfiltration guard).
-      // Either way, call cb with an error so compilation fails rather than
-      // looping: without an error, missingInputs still contains m and
-      // onCompilationFinished would re-trigger internalCompile indefinitely.
-      if (!isSolOrYulPath(m) || (this.workerHandlerIsSandboxed && hasDotSegment(m))) {
+      // Call cb with an error so compilation fails rather than looping: without
+      // an error, missingInputs still contains m and onCompilationFinished would
+      // re-trigger internalCompile indefinitely.
+      if (!isSolOrYulPath(m)) {
         if (cb) cb(new Error(`cannot import "${m}": path rejected`))
         return
       }

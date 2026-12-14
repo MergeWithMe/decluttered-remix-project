@@ -1,8 +1,3 @@
-import { CopyToClipboard } from '@remix-ui/clipboard'
-import { CustomTooltip } from '@remix-ui/helper'
-import { TreeView, TreeViewItem } from '@remix-ui/tree-view'
-import { ContractPropertyName } from '@remix-ui/solidity-compiler'
-
 import React from 'react'
 import SolidityCompile from './components/solidityCompile'
 

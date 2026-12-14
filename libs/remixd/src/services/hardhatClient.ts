@@ -42,7 +42,7 @@ export class HardhatClient extends PluginClient {
     if (fs.existsSync(this.buildPath)) {
       this.listenOnHardhatCompilation()
     } else {
-      console.log('If you are using Hardhat, run `npx hardhat compile` or run the compilation with `Enable Hardhat Compilation` checked from the Remix Web3.')
+      console.log('If you are using Hardhat, run `npx --no-install hardhat compile` or run the compilation with `Enable Hardhat Compilation` checked from the Remix Web3.')
       this.listenOnHardHatFolder()
     }
   }
@@ -54,7 +54,7 @@ export class HardhatClient extends PluginClient {
         return reject(new Error(errMsg))
       }
       const cmd = `npx hardhat compile --config ${utils.normalizePath(configPath)}`
-      const options = { cwd: this.currentSharedFolder, shell: true }
+      const options = { cwd: this.currentSharedFolder, shell: true, env: utils.offlineEnvironment() }
       const child = spawn(cmd, options)
       let result = ''
       let error = ''

@@ -1,10 +1,7 @@
-import { CustomTooltip } from '@remix-ui/helper';
-import { pull } from 'lodash';
-import React, { useContext } from 'react';
-import { FormattedMessage } from 'react-intl';
-import { gitActionsContext } from '../../state/context';
-import GitUIButton from '../buttons/gituibutton';
-import { Clone } from './clone';
+import React from 'react'
+import { FormattedMessage } from 'react-intl'
+import { gitActionsContext } from '../../state/context'
+import GitUIButton from '../buttons/gituibutton'
 
 export const Init = () => {
 

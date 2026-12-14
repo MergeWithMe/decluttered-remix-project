@@ -18,7 +18,6 @@ const profile = {
   icon: 'assets/img/unitTesting.webp',
   description: 'Write and run unit tests for your contracts in Solidity',
   location: 'sidePanel',
-  documentation: 'https://remix-ide.readthedocs.io/en/latest/unittesting.html',
   maintainedBy: 'Remix'
 }
 
@@ -121,7 +120,7 @@ export default class TestTab extends ViewPlugin {
       currentCompilerUrl,
       evmVersion,
       optimize,
-      usingWorker: canUseWorker(currentVersion),
+      usingWorker: canUseWorker(),
       runs
     }
     return new Promise((resolve, reject) => {

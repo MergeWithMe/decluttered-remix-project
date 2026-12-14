@@ -1,7 +1,6 @@
 /* eslint-disable @nrwl/nx/enforce-module-boundaries */
-import React,{ ReactNode, useContext, useEffect, useRef, useState } from 'react'
-import Editor, { Monaco } from '@monaco-editor/react'
-import { AccessControlType, ContractTypeStrategy, ContractWizardAction, TemplateExplorerWizardAction } from '../../types/template-explorer-types'
+import React, { useContext, useEffect, useState } from 'react'
+import { AccessControlType, ContractWizardAction, TemplateExplorerWizardAction } from '../../types/template-explorer-types'
 import { getErc1155ContractCode, getErc20ContractCode, getErc721ContractCode } from '../utils/contractWizardUtils'
 import { TemplateExplorerContext } from '../../context/template-explorer-context'
 import CodeMirror from '@uiw/react-codemirror'
@@ -9,35 +8,6 @@ import { vscodeDark, vscodeLight } from '@uiw/codemirror-theme-vscode'
 import { javascript } from '@codemirror/lang-javascript'
 import { EditorView } from '@codemirror/view'
 import { ContractTagSelector } from './contractTagSelector'
-import { MatomoCategories, MatomoEvent, TemplateExplorerModalEvent,WorkspaceEvent } from '@remix-api'
-import TrackingContext from '@remix-ide/tracking'
-
-const defaultStrategy: ContractTypeStrategy = {
-  contractType: 'erc20',
-  contractOptions: {
-    mintable: false,
-    burnable: false,
-    pausable: false,
-    permit: true,
-  },
-  contractAccessControl: '',
-  contractUpgradability: {
-    uups: false,
-    transparent: false
-  },
-  contractCode: getErc20ContractCode('erc20', {
-    contractType: 'erc20',
-    contractOptions: { mintable: false, burnable: false, pausable: false, permit: true },
-    contractAccessControl: '',
-    contractUpgradability: { uups: false, transparent: false },
-    contractCode: '',
-    contractImport: '',
-    initializeAsGitRepo: false,
-    tokenName: 'MyToken'
-  }),
-  contractImport: '',
-  initializeAsGitRepo: false
-}
 
 const darkTheme = EditorView.theme({
   "&": {
@@ -60,7 +30,7 @@ const darkTheme = EditorView.theme({
 }, { dark: true })
 
 export function ContractWizard () {
-  const { state, dispatch, theme, facade, generateUniqueWorkspaceName, trackMatomoEvent } = useContext(TemplateExplorerContext)
+  const { state, dispatch, theme, facade, generateUniqueWorkspaceName } = useContext(TemplateExplorerContext)
   const [uniqueWorkspaceName, setUniqueWorkspaceName] = useState(state.workspaceName)
   const strategy = state
 
@@ -123,7 +93,6 @@ export function ContractWizard () {
 
     dispatch({ type: TemplateExplorerWizardAction.SET_WORKSPACE_NAME, payload: value.toUpperCase() })
     dispatch({ type: TemplateExplorerWizardAction.SET_WORKSPACE_TEMPLATE, payload: templateMap[value] })
-    trackMatomoEvent({ category: MatomoCategories.TEMPLATE_EXPLORER_MODAL, action: 'contractTypeSelectedInContractWizard', name: value.toUpperCase(), isClick: true })
   }
 
   const validateAndCreateWorkspace = async () => {
@@ -138,7 +107,6 @@ export function ContractWizard () {
       contractContent: state.contractCode,
       contractName: state.tokenName
     })
-    trackMatomoEvent({ category: MatomoCategories.TEMPLATE_EXPLORER_MODAL, action: 'createWorkspaceWithContractWizard', name: state.workspaceTemplateChosen.value, isClick: true })
     facade.closeWizard()
   }
 
@@ -148,7 +116,6 @@ export function ContractWizard () {
       await facade.plugin.call('fileManager', 'mkdir', 'contracts')
     }
     await facade.plugin.call('fileManager', 'writeFileNoRewrite', `/contracts/${state.contractName}.sol`, state.contractCode)
-    trackMatomoEvent({ category: MatomoCategories.TEMPLATE_EXPLORER_MODAL, action: 'addContractFileToWorkspace', name: state.contractName, isClick: true })
     facade.closeWizard()
     await facade.plugin.call('fileManager', 'open', `/contracts/${state.contractName}.sol`)
     await facade.plugin.call('notification', 'toast', 'Contract file created successfully')

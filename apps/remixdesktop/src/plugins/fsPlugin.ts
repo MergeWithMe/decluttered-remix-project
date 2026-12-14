@@ -3,11 +3,13 @@ import fs from 'fs/promises'
 import { Profile } from '@remixproject/plugin-utils'
 import chokidar from 'chokidar'
 import { dialog, shell } from 'electron'
-import { createWindow, isE2E, isPackaged } from '../main'
+import { createWindow } from '../main'
 import { writeConfig } from '../utils/config'
 import path from 'path'
+import { ChildProcess, spawn } from 'child_process'
 import { customAction } from '@remixproject/plugin-api'
 import { PluginEventDataBatcher } from '../utils/pluginEventDataBatcher'
+import { systemEnv } from '../lib/systemEnv'
 
 type recentFolder = {
   timestamp: number,
@@ -43,7 +45,7 @@ const deplucateFolderList = (list: recentFolder[]): recentFolder[] => {
 export class FSPlugin extends ElectronBasePlugin {
   clients: FSPluginClient[] = []
   constructor() {
-    super(profile, clientProfile, isE2E ? FSPluginClientE2E : FSPluginClient)
+    super(profile, clientProfile, FSPluginClient)
     this.methods = [...super.methods, 'closeWatch', 'removeCloseListener']
   }
 
@@ -89,17 +91,17 @@ export class FSPlugin extends ElectronBasePlugin {
     }
   }
 
-  openFolder(webContentsId: any, path?: string): void {
+  async closeClient(webContentsId: number): Promise<boolean> {
     const client = this.clients.find((c) => c.webContentsId === webContentsId)
-    if (client) {
-      client.openFolder(path)
-    }
+    await super.closeClient(webContentsId)
+    if (client) await client.closeWatch()
+    return true
   }
 
-  openFolderInSameWindow(webContentsId: any, path?: string): void {
+  openFolder(webContentsId: any): void {
     const client = this.clients.find((c) => c.webContentsId === webContentsId)
     if (client) {
-      client.openFolderInSameWindow(path)
+      client.openFolder()
     }
   }
 }
@@ -138,9 +140,6 @@ class FSPluginClient extends ElectronBasePluginClient {
     this.setupErrorHandlers()
 
     this.onload(() => {
-      // if (!isPackaged) {
-      //   this.window.webContents.openDevTools()
-      // }
       this.window.on('close', async () => {
         await this.removeFromOpenedFolders(this.workingDir)
         await this.closeWatch()
@@ -1046,7 +1045,22 @@ Watchers have been automatically reduced.`
   }
 
   async openInVSCode(action: customAction): Promise<void> {
-    shell.openExternal(`vscode://file/${this.fixPath(action.path[0])}`)
+    const target = convertPathToLocalFileSystem(this.fixPath(action.path[0]))
+    const onFailure = () => {
+      this.call('notification' as any, 'toast', 'VS Code could not be started. Make sure that it is installed and its "code" command is available.')
+    }
+    let child: ChildProcess
+    if (process.platform === 'darwin') {
+      child = spawn('open', ['-a', 'Visual Studio Code', target], { stdio: 'ignore' })
+    } else if (process.platform === 'win32') {
+      // `code` is a batch file there, which needs a shell
+      child = spawn(`code "${target}"`, { stdio: 'ignore', shell: true, windowsHide: true })
+    } else {
+      child = spawn('code', [target], { stdio: 'ignore', detached: true, env: systemEnv() })
+    }
+    child.on('error', onFailure)
+    child.on('exit', (code) => code && onFailure())
+    child.unref()
   }
 
   fixPath(path: string): string {
@@ -1067,44 +1081,4 @@ Watchers have been automatically reduced.`
   openWindow(path: string): void {
     createWindow(path)
   }
-}
-
-import os from 'os'
-export class FSPluginClientE2E extends FSPluginClient {
-  constructor(webContentsId: number, profile: Profile) {
-    super(webContentsId, profile)
-  }
-
-  async selectFolder(dir?: string, title?: string, button?: string): Promise<string> {
-    if (!dir) {
-      // create random directory on os homedir
-      const randomdir = path.join(os.homedir(), 'remix-tests' + Date.now().toString())
-      await fs.mkdir(randomdir)
-      return randomdir
-    }
-    if (!dir) return ''
-    return dir
-  }
-
-  async openFolder(dir?: string): Promise<void> {
-    dir = await this.selectFolder(dir)
-
-    await this.updateRecentFolders(dir)
-    await this.updateOpenedFolders(dir)
-    if (!dir) return
-
-    this.openWindow(dir)
-  }
-
-  async openFolderInSameWindow(dir?: string): Promise<void> {
-    dir = await this.selectFolder(dir)
-    if (!dir) return
-    this.workingDir = convertPathToPosix(dir)
-    await this.updateRecentFolders(dir)
-    await this.updateOpenedFolders(dir)
-    this.window.setTitle(this.workingDir)
-    this.watch()
-    this.emit('workingDirChanged', dir)
-  }
-
 }

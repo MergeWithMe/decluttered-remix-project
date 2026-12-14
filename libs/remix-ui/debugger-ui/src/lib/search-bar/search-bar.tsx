@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react' // eslint-disable-line
 import { useIntl, FormattedMessage } from 'react-intl'
-import { CustomTooltip, isValidHash } from '@remix-ui/helper'
+import { isValidHash } from '@remix-ui/helper'
 import './search-bar.css'
 
 interface SearchBarProps {

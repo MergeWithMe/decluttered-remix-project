@@ -16,7 +16,6 @@
   "terminal.welcomeText10": "Escriba el nombre de la librería para ver los comandos disponibles",
   "terminal.text1": "Este tipo de comando ha quedado obsoleto y ya no está funcionando. Por favor, ejecute remix.help() para listar los comandos disponibles.",
   "terminal.hideTerminal": "Ocultar Terminal",
-  "terminal.showTerminal": "Mostrar Terminal",
   "terminal.clearConsole": "Limpiar la consola",
   "terminal.pendingTransactions": "Transacciones Pendientes",
   "terminal.toasterMsg1": "no hay contenido para ejecutar",

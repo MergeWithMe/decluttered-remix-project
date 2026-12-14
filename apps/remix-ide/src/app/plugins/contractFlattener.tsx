@@ -2,7 +2,6 @@
 import React from 'react'
 import { ViewPlugin } from '@remixproject/engine-web'
 import { PluginViewWrapper } from '@remix-ui/helper'
-import { trackMatomoEvent } from '@remix-api'
 import type { CompilerInput, CompilationSource } from '@remix-project/remix-solidity'
 import { Plugin } from '@remixproject/engine'
 import { customAction } from '@remixproject/plugin-api'
@@ -32,7 +31,6 @@ export class ContractFlattener extends Plugin {
         }
       }
     })
-    trackMatomoEvent(this, { category: 'plugin', action: 'activated', name: 'contractFlattener', isClick: false })
   }
 
   onDeactivation(): void {
@@ -73,7 +71,6 @@ export class ContractFlattener extends Plugin {
       await this.call('fileManager', 'writeFile', path, result)
       if (result) this.emit('contractFlattened', filePath, path)
     }
-    trackMatomoEvent(this, { category: 'plugin', action: 'contractFlattener', name: 'flattenAContract', isClick: false })
     // clean up memory references & return result
     sorted = null
     sources = null

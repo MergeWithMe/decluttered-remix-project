@@ -1,7 +1,6 @@
-import React, { useContext } from 'react'
+import React from 'react'
 import { Overlay } from 'react-bootstrap'
 import { CopyToClipboard } from '@remix-ui/clipboard'
-import { TrackingContext } from '@remix-ide/tracking'
 import { useIntl } from 'react-intl'
 
 interface ContractKebabMenuProps {
@@ -42,7 +41,6 @@ export const ContractKebabMenu: React.FC<ContractKebabMenuProps> = ({
   onSaveABI,
   menuIndex = 'default',
 }) => {
-  const { trackMatomoEvent } = useContext(TrackingContext)
   const intl = useIntl()
 
   return (
@@ -81,7 +79,7 @@ export const ContractKebabMenu: React.FC<ContractKebabMenuProps> = ({
         <MenuContent {...props} data-id={`contractKebabMenu-${menuIndex}`}>
           <div className="p-0 rounded w-100" style={{ backgroundColor: 'var(--bs-light)', borderRadius: 8, boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)' }}>
             <div className="d-flex flex-column">
-              <CopyToClipboard tip="Copy" icon="fa-clipboard" direction="right" getContent={onCopyABI} callback={() => trackMatomoEvent?.({ category: 'udapp', action: 'copyContractABI', name: 'clicked', isClick: true })}>
+              <CopyToClipboard tip="Copy" icon="fa-clipboard" direction="right" getContent={onCopyABI} callback={() => {}}>
                 <div
                   className="d-flex align-items-center px-3 py-2"
                   data-id="copyABI"
@@ -105,7 +103,6 @@ export const ContractKebabMenu: React.FC<ContractKebabMenuProps> = ({
                   className="d-flex align-items-center px-3 py-2"
                   data-id="saveABI"
                   onClick={() => {
-                    trackMatomoEvent?.({ category: 'udapp', action: 'contractSaveABI', name: 'clicked', isClick: true })
                     onSaveABI()
                     onHide()
                   }}
@@ -122,7 +119,7 @@ export const ContractKebabMenu: React.FC<ContractKebabMenuProps> = ({
                   <span>{intl.formatMessage({ id: 'udapp.saveABIMenuItem' })}</span>
                 </div>
               )}
-              <CopyToClipboard tip="Copy" icon="fa-clipboard" direction="right" getContent={onCopyBytecode} callback={() => trackMatomoEvent?.({ category: 'udapp', action: 'copyContractBytecode', name: 'clicked', isClick: true })}>
+              <CopyToClipboard tip="Copy" icon="fa-clipboard" direction="right" getContent={onCopyBytecode} callback={() => {}}>
                 <div
                   className="d-flex align-items-center px-3 py-2"
                   data-id="copyBytecode"

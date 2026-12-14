@@ -1,22 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { ErrorRendererOptions } from '../../staticanalyser'
 
 type BasicTitleProps = {
   warningStateEntries: any
   ssaWarnings: any[]
   hideWarnings?: boolean
   showLibsWarnings?: boolean
-}
-
-type warningResultOption = {
-  hasWarning: boolean
-  msg: string
-  options: ErrorRendererOptions
-}
-
-type WarningResultType = {
-  categoryName: string
-  opts: warningResultOption[]
 }
 
 export function calculateWarningStateEntries(entries: [string, any][]) {

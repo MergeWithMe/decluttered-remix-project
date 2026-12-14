@@ -8,8 +8,6 @@
   "solidityUnitTesting.create": "Crea",
   "solidityUnitTesting.generateTestsButtonTooltip": "Genera un file di prova campione",
   "solidityUnitTesting.generate": "Genera",
-  "solidityUnitTesting.generateTestsLinkTooltip": "Controlla la documentazione.",
-  "solidityUnitTesting.howToUse": "Come usare...",
   "solidityUnitTesting.runButtonTitle1": "Esegui test",
   "solidityUnitTesting.runButtonTitle2": "Selezionare una versione del compilatore Solidity superiore a 0.4.12.",
   "solidityUnitTesting.runButtonTitle3": "Nessun file solidity selezionato",

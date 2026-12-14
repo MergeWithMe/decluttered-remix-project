@@ -5,23 +5,19 @@ import Button from './Button/StaticAnalyserButton' // eslint-disable-line
 import { util } from '@remix-project/remix-lib'
 import _ from 'lodash'
 import * as semver from 'semver'
-import {TreeView, TreeViewItem} from '@remix-ui/tree-view' // eslint-disable-line
 import {RemixUiCheckbox} from '@remix-ui/checkbox' // eslint-disable-line
 import ErrorRenderer from './ErrorRenderer' // eslint-disable-line
 import { compilation } from './actions/staticAnalysisActions'
 import { initialState, analysisReducer } from './reducers/staticAnalysisReducer'
 import { CodeAnalysis } from '@remix-project/remix-analyzer'
 import Tab from 'react-bootstrap/Tab'
-import Tabs from 'react-bootstrap/Tabs'
 import { AnalysisTab, SolHintReport } from '../staticanalyser'
 import { SourceWithTarget } from '@remixproject/plugin-api'
 import { run } from './actions/staticAnalysisActions'
 import { BasicTitle, calculateWarningStateEntries } from './components/BasicTitle'
 import { Nav, TabContainer } from 'react-bootstrap'
 import { CustomTooltip } from '@remix-ui/helper'
-import { appPlatformTypes, platformContext, AppContext } from '@remix-ui/app'
-import { TrackingContext } from '@remix-ide/tracking'
-
+import { appPlatformTypes, platformContext } from '@remix-ui/app'
 /* eslint-disable-next-line */
 export interface RemixUiStaticAnalyserProps {
   registry: any
@@ -39,9 +35,6 @@ export const RemixUiStaticAnalyser = (props: RemixUiStaticAnalyserProps) => {
   const [runner] = useState(new CodeAnalysis())
   const lastCompiledKey = useRef<string>(null)
   const platform = useContext(platformContext)
-  const appContext = useContext(AppContext)
-  const { trackMatomoEvent } = useContext(TrackingContext)
-
   const preProcessModules = (arr: any) => {
     return arr.map((Item, i) => {
       const itemObj = new Item()
@@ -128,6 +121,12 @@ export const RemixUiStaticAnalyser = (props: RemixUiStaticAnalyserProps) => {
 
   useEffect(() => {
     props.analysisModule.call('solidity', 'getCompilerState').then((compilerState) => setDisableForRun(compilerState.currentVersion))
+    // the contract can be compiled before the panel gets opened for the first time
+    props.analysisModule.call('solidity', 'getCompilationResult').then((result) => {
+      if (!result?.data?.contracts || !result.source) return
+      const { data, source } = result
+      dispatch({ type: 'compilationFinished', payload: { ...initialState, file: source.target, source, data } })
+    })
     props.event.trigger('staticAnalysisWarning', [-1])
   }, [])
 
@@ -197,25 +196,12 @@ export const RemixUiStaticAnalyser = (props: RemixUiStaticAnalyserProps) => {
   const hintErrors = hints.filter((hint) => hint.type === 'error')
   const noLibSlitherWarnings = slitherWarnings.filter((w) => !w.options.isLibrary)
   const slitherErrors = noLibSlitherWarnings.filter((slitherError) => slitherError.options.type === 'error')
-  const remixAnalysisNoLibs = ssaWarnings.filter((ssa) => ssa.options.isLibrary === false)
-  const remixAnalysisLessWarnings = ssaWarnings.filter((ssa) => ssa.options.type !== 'warning')
 
-  const message = (name: string, warning: any, more?: string, fileName?: string, locationString?: string): string => {
+  const message = (name: string, warning: any, locationString?: string): string => {
     return `
       <span className='d-flex flex-column'>
       <span className='h6 fw-bold'>${name}</span>
       ${warning}
-      ${
-  more ? (
-    <span>
-      <a href={more} target="_blank">
-              more
-      </a>
-    </span>
-  ) : (
-    <span> </span>
-  )
-}
       <span className="">Pos: ${locationString}</span>
       </span>`
   }
@@ -275,92 +261,6 @@ export const RemixUiStaticAnalyser = (props: RemixUiStaticAnalyserProps) => {
     } else {
       setCategoryIndex(_.uniq([...categoryIndex, ...index]))
     }
-  }
-
-  const handleCheckOrUncheckCategory = (category) => {
-    const index = groupedModuleIndex(category)
-    if (index.every((el) => categoryIndex.includes(el))) {
-      setCategoryIndex(
-        categoryIndex.filter((el) => {
-          return !index.includes(el)
-        })
-      )
-    } else {
-      setCategoryIndex(_.uniq([...categoryIndex, ...index]))
-    }
-  }
-
-  const handleCheckSingle = (event, _index) => {
-    _index = _index.toString()
-    if (categoryIndex.includes(_index)) {
-      setCategoryIndex(categoryIndex.filter((val) => val !== _index))
-    } else {
-      setCategoryIndex(_.uniq([...categoryIndex, _index]))
-    }
-  }
-
-  const categoryItem = (categoryId, item, i) => {
-    return (
-      <div className="form-check" key={i}>
-        <RemixUiCheckbox
-          categoryId={categoryId}
-          id={`staticanalysismodule_${categoryId}_${i}`}
-          inputType="checkbox"
-          name="checkSingleEntry"
-          itemName={item.name}
-          label={item.description}
-          onClick={(event) => handleCheckSingle(event, item._index)}
-          checked={categoryIndex.includes(item._index.toString())}
-          onChange={() => {}}
-        />
-      </div>
-    )
-  }
-
-  const categorySection = (category, categoryId, i) => {
-    return (
-      <div className="" key={i}>
-        <div className="block">
-          <TreeView>
-            <TreeViewItem
-              label={
-                <label
-                  htmlFor={`heading${categoryId}`}
-                  style={{ cursor: 'pointer' }}
-                  className="ps-3 card-header h6 d-flex justify-content-between fw-bold px-1 py-2 w-100"
-                  data-bs-toggle="collapse"
-                  data-bs-expanded="false"
-                  data-bs-controls={`heading${categoryId}`}
-                  data-bs-target={`#heading${categoryId}`}
-                >
-                  {category[0].categoryDisplayName}
-                </label>
-              }
-              expand={false}
-            >
-              <div>
-                <RemixUiCheckbox
-                  onClick={() => handleCheckOrUncheckCategory(category)}
-                  id={categoryId}
-                  inputType="checkbox"
-                  label={`Select ${category[0].categoryDisplayName}`}
-                  name="checkCategoryEntry"
-                  checked={category.map((x) => x._index.toString()).every((el) => categoryIndex.includes(el))}
-                  onChange={() => {}}
-                  title={category[0].categoryDisplayName}
-                  tooltipPlacement="right"
-                />
-              </div>
-              <div className="w-100 d-block px-2 my-1 entries collapse multi-collapse" id={`heading${categoryId}`}>
-                {category.map((item, i) => {
-                  return categoryItem(categoryId, item, i)
-                })}
-              </div>
-            </TreeViewItem>
-          </TreeView>
-        </div>
-      </div>
-    )
   }
 
   useEffect(() => {
@@ -433,7 +333,6 @@ export const RemixUiStaticAnalyser = (props: RemixUiStaticAnalyserProps) => {
   }, [solhintEnabled, basicEnabled, slitherEnabled, showSlither])
 
   const handleSlitherEnabled = async () => {
-    const checkRemixd = await props.analysisModule.call('manager', 'isActive', 'remixd')
     if (showSlither) {
       setShowSlither(false)
       props.analysisModule.slitherEnabled = false
@@ -820,7 +719,6 @@ export const RemixUiStaticAnalyser = (props: RemixUiStaticAnalyserProps) => {
         categoryIndex,
         groupedModules,
         runner,
-        trackMatomoEvent,
         message,
         showWarnings,
         allWarnings,
@@ -921,7 +819,6 @@ export const RemixUiStaticAnalyser = (props: RemixUiStaticAnalyserProps) => {
                   categoryIndex,
                   groupedModules,
                   runner,
-                  trackMatomoEvent,
                   message,
                   showWarnings,
                   allWarnings,
@@ -957,7 +854,6 @@ export const RemixUiStaticAnalyser = (props: RemixUiStaticAnalyserProps) => {
                   categoryIndex,
                   groupedModules,
                   runner,
-                  trackMatomoEvent,
                   message,
                   showWarnings,
                   allWarnings,

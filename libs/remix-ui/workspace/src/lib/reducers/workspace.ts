@@ -1,13 +1,11 @@
 import path from 'path'
-import { extractNameFromKey, extractParentFromKey } from '@remix-ui/helper'
-import { action, Actions, FileType, WorkspaceElement } from '../types'
+import { extractNameFromKey } from '@remix-ui/helper'
+import { action, Actions, FileType, WorkspaceElement, WorkspaceMetadata } from '../types'
 import * as _ from 'lodash'
 import { fileDecoration } from '@remix-ui/file-decorators'
 import { ROOT_PATH } from '../utils/constants'
 import isElectron from 'is-electron'
 import { fileKeySort } from '../utils'
-import { branch } from '@remix-ui/git'
-import { current } from '@reduxjs/toolkit'
 
 let _debug = false
 
@@ -22,15 +20,7 @@ export interface BrowserState {
   browser: {
     currentWorkspace: string
     workspaceSwitchVersion: number
-    workspaces: {
-      name: string
-      isGitRepo: boolean
-      hasGitSubmodules?: boolean
-      branches?: branch[]
-      currentBranch?: branch
-      isGist: string
-      remoteId?: string
-    }[]
+    workspaces: WorkspaceMetadata[]
     files: {[x: string]: Record<string, FileType>}
     flatTree: FileType[]
     expandPath: string[]
@@ -38,8 +28,7 @@ export interface BrowserState {
     isSuccessfulDirectory: boolean
     isRequestingWorkspace: boolean
     isSuccessfulWorkspace: boolean
-    isRequestingCloning: boolean
-    isSuccessfulCloning: boolean
+    isSwitchingBranch: boolean
     error: string
     contextMenu: {
       registeredMenuItems: action[]
@@ -81,7 +70,6 @@ export interface BrowserState {
   focusEdit: string
   focusElement: {key: string; type: WorkspaceElement}[]
   initializingFS: boolean
-  gitConfig: {username: string; email: string; token: string}
 }
 
 export const browserInitialState: BrowserState = {
@@ -96,8 +84,7 @@ export const browserInitialState: BrowserState = {
     isSuccessfulDirectory: false,
     isRequestingWorkspace: false,
     isSuccessfulWorkspace: false,
-    isRequestingCloning: false,
-    isSuccessfulCloning: false,
+    isSwitchingBranch: false,
     error: null,
     contextMenu: {
       registeredMenuItems: [],
@@ -139,7 +126,6 @@ export const browserInitialState: BrowserState = {
   focusEdit: '',
   focusElement: [],
   initializingFS: true,
-  gitConfig: { username: '', email: '', token: '' }
 }
 
 export const browserReducer = (state = browserInitialState, action: Actions) => {
@@ -761,35 +747,12 @@ export const browserReducer = (state = browserInitialState, action: Actions) => 
     }
   }
 
-  case 'CLONE_REPOSITORY_REQUEST': {
+  case 'SET_SWITCHING_BRANCH': {
     return {
       ...state,
       browser: {
         ...state.browser,
-        isRequestingCloning: true,
-        isSuccessfulCloning: false
-      }
-    }
-  }
-
-  case 'CLONE_REPOSITORY_SUCCESS': {
-    return {
-      ...state,
-      browser: {
-        ...state.browser,
-        isRequestingCloning: false,
-        isSuccessfulCloning: true
-      }
-    }
-  }
-
-  case 'CLONE_REPOSITORY_FAILED': {
-    return {
-      ...state,
-      browser: {
-        ...state.browser,
-        isRequestingCloning: false,
-        isSuccessfulCloning: false
+        isSwitchingBranch: action.payload
       }
     }
   }
@@ -856,31 +819,6 @@ export const browserReducer = (state = browserInitialState, action: Actions) => 
           return workspace
         })
       }
-    }
-  }
-
-  case 'SET_CURRENT_WORKSPACE_HAS_GIT_SUBMODULES': {
-    const payload = action.payload
-
-    return {
-      ...state,
-      browser: {
-        ...state.browser,
-        workspaces: state.browser.workspaces.map((workspace) => {
-          if (workspace.name === state.browser.currentWorkspace)
-            workspace.hasGitSubmodules = payload
-          return workspace
-        })
-      }
-    }
-  }
-
-  case 'SET_GIT_CONFIG': {
-    const payload =
-        action.payload
-    return {
-      ...state,
-      gitConfig: payload
     }
   }
 
